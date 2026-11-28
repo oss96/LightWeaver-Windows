@@ -6054,6 +6054,20 @@
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
       ]
     },
+    "Settings.LargeSkip": {
+      "text": "Large jump",
+      "context": "Settings playback row",
+      "sources": [
+        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
+      ]
+    },
+    "Settings.LargeSkipHint": {
+      "text": "Seconds, for Ctrl+Left and Ctrl+Right",
+      "context": "Settings row description",
+      "sources": [
+        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
+      ]
+    },
     "Settings.LastChecked": {
       "text": "Last checked {0:g}",
       "context": "Settings > Updates: under the version, when the updater last checked for a new version; {0} is the date and time",
@@ -6176,13 +6190,6 @@
     "Settings.MoveUp": {
       "text": "Move {0} up",
       "context": "Settings home row button accessible name; {0} the row",
-      "sources": [
-        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
-      ]
-    },
-    "Settings.Nits": {
-      "text": "{0} nits",
-      "context": "Brightness value; {0} a number",
       "sources": [
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
       ]
@@ -6503,6 +6510,20 @@
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
       ]
     },
+    "Settings.RtxAutoPeak": {
+      "text": "Match display",
+      "context": "Settings video, label of the toggle beside the RTX Video HDR brightness box; on, the brightness follows the display's reported HDR peak",
+      "sources": [
+        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
+      ]
+    },
+    "Settings.RtxDisplayHdrPeak": {
+      "text": "HDR active on this display ({0} nits)",
+      "context": "Settings video display HDR status; {0} reported peak brightness in nits",
+      "sources": [
+        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
+      ]
+    },
     "Settings.RtxHdr": {
       "text": "RTX Video HDR",
       "context": "Settings video row",
@@ -6525,7 +6546,7 @@
       ]
     },
     "Settings.RtxPeakHint": {
-      "text": "Peak brightness RTX Video HDR aims for",
+      "text": "Peak brightness RTX Video HDR aims for, in nits",
       "context": "Settings video row description",
       "sources": [
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
@@ -6555,13 +6576,6 @@
     "Settings.Search": {
       "text": "Search settings",
       "context": "Settings search box",
-      "sources": [
-        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
-      ]
-    },
-    "Settings.Seconds": {
-      "text": "{0} s",
-      "context": "A number of seconds",
       "sources": [
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
       ]
@@ -6699,6 +6713,13 @@
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
       ]
     },
+    "Settings.SkipBackHint": {
+      "text": "Seconds, for the back button and the Left key",
+      "context": "Settings row description",
+      "sources": [
+        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
+      ]
+    },
     "Settings.SkipCredits": {
       "text": "Skip credits automatically",
       "context": "Settings playback row",
@@ -6709,6 +6730,13 @@
     "Settings.SkipForward": {
       "text": "Skip forward",
       "context": "Settings playback row",
+      "sources": [
+        "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
+      ]
+    },
+    "Settings.SkipForwardHint": {
+      "text": "Seconds, for the forward button and the Right key",
+      "context": "Settings row description",
       "sources": [
         "src/LightWeaver.WinUI/Pages/SettingsPage.cs"
       ]

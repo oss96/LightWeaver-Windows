@@ -98,6 +98,13 @@ public interface IAppShell
     /// <summary>The window, for pickers that need an owner.</summary>
     nint WindowHandle { get; }
 
+    /// <summary>The display the window currently sits on, including its detected HDR capabilities.</summary>
+    LightWeaver.Player.DisplayTarget CurrentDisplay { get; }
+
+    /// <summary>Raised on the UI thread when the window moves to another display or Windows display/HDR
+    /// settings change.</summary>
+    event EventHandler? DisplayChanged;
+
     /// <summary>Closes the app the normal way, as the window's close button does.</summary>
     void Quit();
 

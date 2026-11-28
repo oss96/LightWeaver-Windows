@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         InitializeNavigation();
         InitializeFiles();
         InitializeUpdates();
+        InitializeDisplay();
         InitializeZoom();
         Root.Loaded += (_, _) =>
         {

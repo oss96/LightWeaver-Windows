@@ -21,12 +21,15 @@ same size before and after a full-screen round trip.
   can be turned off in Settings › Video
 - mpv renders into a composition swapchain behind the WinUI controls, configured from the
   display's own HDR peak, black level and primaries, so HDR sources reach an HDR display as HDR
-- **NVIDIA RTX Video Super Resolution** and **RTX Video HDR**. Settings › Video holds their
-  defaults and the RTX HDR peak brightness (400 to 2000 nits). The player bar's "RTX VSR" and
-  "RTX HDR" toggles turn them on and off for the playing video and save the choice as the Settings
-  default (the Settings rows and the toggles always agree). The toggles show only on an RTX GPU
-  with an SDR source, are left out of the compact bar (detail preview, mini player) and have no
-  shortcut
+- **NVIDIA RTX Video Super Resolution** and **RTX Video HDR**. Settings › Video holds their defaults
+  and the RTX HDR peak brightness. By default the peak follows the monitor the window is on: with
+  Windows HDR on, its reported peak (bounded to 400 to 2000 nits) is used, and it updates when the
+  window moves to another monitor or Windows HDR is switched. The Settings row shows the peak the
+  monitor reports. Turning auto-detection off, or a monitor that reports no peak, uses the peak
+  typed in nits (400 to 2000). The player bar's "RTX VSR" and "RTX
+  HDR" toggles turn them on and off for the playing video and save the choice as the Settings
+  default (the Settings rows and the toggles always agree). The toggles show only on an RTX GPU with
+  an SDR source, are left out of the compact bar (detail preview, mini player) and have no shortcut
 - A failed direct play retries once through the server's transcoder. Settings › Video caps the
   streaming bitrate (Unlimited, or 60 down to 2 Mbps) and sets the video buffer (75 to 1200 MB)
 - Audio output device and bitstream passthrough in Settings › Audio; an output that cannot take
@@ -89,8 +92,10 @@ episode cards after the server accepts the change. Failed changes restore the pr
   "English (SDH)" stays SDH rather than becoming the first English track. A file without it
   keeps its own choice. The detail page's subtitle pick still applies to the title it was made
   for, until you pick another in the player.
-- Settings › Playback: skip intros and credits automatically, the back and forward jumps (5 to
-  30 s back, 10 to 60 s forward), Up Next auto-play with a 3 to 120 s countdown, how long
+- Settings › Playback: skip intros and credits automatically, the back and forward jumps (typed,
+  1 to 99 s each, 15 s by default; they set the player's back and forward buttons and the Left
+  and Right keys, and the buttons' icons show the seconds), the Ctrl+Left / Ctrl+Right large jump (1 to
+  600 s, 30 s by default), Up Next auto-play with a 3 to 120 s countdown, how long
   before the end the Up Next card appears in an episode without a credits marker (5 to 300 s; a
   show can have its own, from its detail page), which full screen to use (growing to the window
   first, or borderless: straight from the player to the whole screen), the preferred
@@ -593,8 +598,8 @@ are listed there under Navigation.
 | Key | Action |
 |---|---|
 | `Space` | Play / pause |
-| `Left` / `Right` | Seek back (Settings › Playback › Skip back) / forward 10 s |
-| `Ctrl+Left` / `Ctrl+Right` | Seek back / forward 30 s (Settings › Playback › Skip forward) |
+| `Left` / `Right` | Seek back / forward (Settings › Playback › Skip back and Skip forward, 15 s by default) |
+| `Ctrl+Left` / `Ctrl+Right` | Seek back / forward (Settings › Playback › Large jump, 30 s by default) |
 | `.` / `,` | Next / previous frame |
 | `Up` / `Down`, wheel over the player | Volume |
 | `M` | Mute |

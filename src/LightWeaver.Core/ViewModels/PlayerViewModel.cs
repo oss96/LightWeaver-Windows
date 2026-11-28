@@ -100,7 +100,10 @@ public sealed class PlayerViewModel : ObservableObject
     private bool _isLoading;
     private bool _rtxVsrEnabled;
     private bool _rtxHdrEnabled;
-    private int _maxLumaNits = 1000;
+    private bool _autoMaxLuma = true;
+    private int _manualMaxLumaNits = Settings.AppSettings.DefaultRtxHdrMaxLumaNits;
+    private int _maxLumaNits = Settings.AppSettings.DefaultRtxHdrMaxLumaNits;
+    private DisplayTarget? _display;
     private RtxRequest? _pushedRtx;
 
     /// <summary>True while the seek slider thumb is being dragged — suppresses
@@ -1482,15 +1485,15 @@ public sealed class PlayerViewModel : ObservableObject
         if (!Gate(new(TransportKind.SeekRelative, seconds))) _player?.SeekRelative(seconds);
     }
 
-    public void JumpForward() => SeekRelative(_settings?.SkipForwardSeconds ?? 10);
+    public void JumpForward() => SeekRelative(_settings?.SkipForwardSeconds ?? SkipPreferences.DefaultSeconds);
 
-    public void JumpBack() => SeekRelative(-(_settings?.SkipBackwardSeconds ?? 10));
+    public void JumpBack() => SeekRelative(-(_settings?.SkipBackwardSeconds ?? SkipPreferences.DefaultSeconds));
 
     // One setting for both directions, unlike the plain jump above: the large seek exists to cover
     // ground, and an asymmetric coarse step is harder to undo than it is useful.
-    public void JumpForwardLarge() => SeekRelative(_settings?.LargeSkipSeconds ?? 30);
+    public void JumpForwardLarge() => SeekRelative(_settings?.LargeSkipSeconds ?? SkipPreferences.DefaultLargeSeconds);
 
-    public void JumpBackLarge() => SeekRelative(-(_settings?.LargeSkipSeconds ?? 30));
+    public void JumpBackLarge() => SeekRelative(-(_settings?.LargeSkipSeconds ?? SkipPreferences.DefaultLargeSeconds));
 
     // No setting to read: a frame is a frame. mpv pauses itself on either of these, and the pause
     // observer carries that back into IsPaused, so nothing here has to touch playback state.
@@ -1664,13 +1667,29 @@ public sealed class PlayerViewModel : ObservableObject
         }
     }
 
+    /// <summary>The effective RTX Video HDR peak brightness in nits after resolving auto-detect
+    /// against the current monitor's HDR capabilities.</summary>
+    public int EffectiveRtxMaxLumaNits => _maxLumaNits;
+
     /// <summary>Applies the persisted RTX settings (after Attach and on every settings save): the
     /// toggles and the HDR peak reach mpv as one filter change, and only when the chain differs.</summary>
     public void ApplyRtxDefaults(AppSettings settings)
     {
-        _maxLumaNits = settings.RtxHdrMaxLumaNits;
+        _autoMaxLuma = settings.RtxHdrAutoPeak;
+        _manualMaxLumaNits = settings.RtxHdrMaxLumaNits;
+        _maxLumaNits = RtxHdrPeak.Resolve(_autoMaxLuma, _manualMaxLumaNits, _display);
         SetProperty(ref _rtxVsrEnabled, settings.RtxVsrDefault, nameof(RtxVsrEnabled));
         SetProperty(ref _rtxHdrEnabled, settings.RtxHdrDefault, nameof(RtxHdrEnabled));
+        PushRtx();
+    }
+
+    /// <summary>Updates the display the player sits on; when RTX HDR auto-peak is enabled, any change
+    /// in the monitor's reported HDR peak brightness updates the active RTX filter chain live.</summary>
+    public void SetDisplay(DisplayTarget? display)
+    {
+        if (display == _display) return;
+        _display = display;
+        _maxLumaNits = RtxHdrPeak.Resolve(_autoMaxLuma, _manualMaxLumaNits, _display);
         PushRtx();
     }
 

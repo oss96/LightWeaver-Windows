@@ -41,6 +41,55 @@ settings.RtxHdrMaxLumaNits = 1500;
 vm.ApplyRtxDefaults(settings);
 Check(changed.Count == 0, "a peak-only change leaves the toggles as they are");
 
+var peak = new AppSettings();
+Check(peak.RtxHdrAutoPeak, "RTX HDR peak auto-detection defaults to on");
+Check(peak.RtxHdrMaxLumaNits == 1000, "the RTX HDR peak defaults to 1000 nits");
+peak.RtxHdrMaxLumaNits = 1234;
+Check(peak.RtxHdrMaxLumaNits == 1234, "a typed peak inside the range is kept to the nit");
+peak.RtxHdrMaxLumaNits = 5000;
+Check(peak.RtxHdrMaxLumaNits == AppSettings.MaxRtxHdrMaxLumaNits, "a peak above the range is bounded to the maximum");
+peak.RtxHdrMaxLumaNits = 0;
+Check(peak.RtxHdrMaxLumaNits == AppSettings.MinRtxHdrMaxLumaNits, "a peak below the range is bounded to the minimum");
+
+// --- Display HDR capability detection & effective RTX HDR peak -------------------------------------
+var hdr1400 = new DisplayTarget(Hdr: true, TenBit: true, PeakNits: 1400.4f, SdrWhiteNits: 0);
+var hdrLow = new DisplayTarget(Hdr: true, TenBit: true, PeakNits: 320f, SdrWhiteNits: 0);
+var hdrExtreme = new DisplayTarget(Hdr: true, TenBit: true, PeakNits: 2600f, SdrWhiteNits: 0);
+var hdrNoPeak = new DisplayTarget(Hdr: true, TenBit: true, PeakNits: 0f, SdrWhiteNits: 0);
+var hdrNaN = new DisplayTarget(Hdr: true, TenBit: true, PeakNits: float.NaN, SdrWhiteNits: 0);
+var hdrOff = new DisplayTarget(Hdr: false, TenBit: false, PeakNits: 80f, SdrWhiteNits: 0);
+Check(hdr1400.DetectedHdrPeakNits == 1400, "an active HDR display reports its rounded peak nits");
+Check(hdrOff.DetectedHdrPeakNits is null, "a display with Windows HDR off reports no HDR peak");
+Check(hdrNoPeak.DetectedHdrPeakNits is null && hdrNaN.DetectedHdrPeakNits is null, "zero or non-finite peak metadata is ignored");
+
+Check(RtxHdrPeak.Resolve(autoPeak: true, manualNits: 1000, hdr1400) == 1400, "auto-detect uses the active HDR display peak");
+Check(RtxHdrPeak.Resolve(autoPeak: true, manualNits: 1000, hdrLow) == AppSettings.MinRtxHdrMaxLumaNits, "auto-detect clamps a low HDR peak to the RTX minimum");
+Check(RtxHdrPeak.Resolve(autoPeak: true, manualNits: 1000, hdrExtreme) == AppSettings.MaxRtxHdrMaxLumaNits, "auto-detect clamps a high HDR peak to the RTX maximum");
+Check(RtxHdrPeak.Resolve(autoPeak: true, manualNits: 1250, hdrOff) == 1250, "auto-detect falls back to the manual value when HDR is off");
+Check(RtxHdrPeak.Resolve(autoPeak: true, manualNits: 1250, hdrNoPeak) == 1250, "auto-detect falls back to the manual value when peak metadata is missing");
+Check(RtxHdrPeak.Resolve(autoPeak: true, manualNits: 1250, null) == 1250, "auto-detect falls back to the manual value without a display probe");
+Check(RtxHdrPeak.Resolve(autoPeak: false, manualNits: 1250, hdr1400) == 1250, "manual mode ignores the detected display peak");
+
+var v3Default = new AppSettings { RtxHdrMaxLumaNits = AppSettings.DefaultRtxHdrMaxLumaNits, RtxHdrAutoPeak = true };
+RtxHdrPeak.MoveToVersion3(v3Default);
+Check(v3Default.RtxHdrAutoPeak, "v3 migration keeps auto-detect on for an untouched 1000-nit default");
+var v3Custom = new AppSettings { RtxHdrMaxLumaNits = 1400, RtxHdrAutoPeak = true };
+RtxHdrPeak.MoveToVersion3(v3Custom);
+Check(!v3Custom.RtxHdrAutoPeak && v3Custom.RtxHdrMaxLumaNits == 1400, "v3 migration preserves a previously customized manual peak");
+
+changed.Clear();
+var autoSettings = new AppSettings { RtxHdrDefault = true, RtxHdrAutoPeak = true, RtxHdrMaxLumaNits = 1100 };
+vm.ApplyRtxDefaults(autoSettings);
+Check(vm.EffectiveRtxMaxLumaNits == 1100, "without a display probe the view model uses the fallback peak");
+vm.SetDisplay(hdr1400);
+Check(vm.EffectiveRtxMaxLumaNits == 1400 && changed.Count == 0, "moving to an HDR display updates the effective peak without toggling bar controls");
+vm.SetDisplay(hdrOff);
+Check(vm.EffectiveRtxMaxLumaNits == 1100, "turning Windows HDR off reverts to the manual fallback");
+autoSettings.RtxHdrAutoPeak = false;
+vm.ApplyRtxDefaults(autoSettings);
+vm.SetDisplay(hdr1400);
+Check(vm.EffectiveRtxMaxLumaNits == 1100, "with auto-detect off, changing displays keeps the manual peak");
+
 // --- Which RTX change needs a new filter chain -----------------------------------------------------
 var hdrAt1000 = new RtxRequest(Vsr: true, Hdr: true, MaxLumaNits: 1000);
 Check(hdrAt1000.SameFilterAs(hdrAt1000 with { }), "the same request needs no new chain");
@@ -229,7 +278,23 @@ limited.Seek(50);
 limited.Seek(200);
 limited.JumpForward();
 limited.JumpBack();
-Check(asked.SequenceEqual([50d, 200d, 10d]), "seeks, chapter-style jumps and forward skips ask the limit; backward skips do not");
+Check(asked.SequenceEqual([50d, 200d, 15d]), "seeks, chapter-style jumps and forward skips ask the limit; backward skips do not");
+
+var fresh = new AppSettings();
+Check(fresh.SkipBackwardSeconds == 15 && fresh.SkipForwardSeconds == 15 && fresh.LargeSkipSeconds == 30, "both skips start at 15 s and the Ctrl jump at 30 s");
+fresh.SkipForwardSeconds = 0;
+fresh.SkipBackwardSeconds = 100;
+Check(fresh.SkipForwardSeconds == 1 && fresh.SkipBackwardSeconds == 99, "a typed skip stays within 1 to 99 s, so it fits the icon");
+fresh.LargeSkipSeconds = 0;
+var lowLarge = fresh.LargeSkipSeconds;
+fresh.LargeSkipSeconds = 1000;
+Check(lowLarge == 1 && fresh.LargeSkipSeconds == 600, "the large jump stays within 1 to 600 s");
+var untouched = new AppSettings { SkipBackwardSeconds = 10, SkipForwardSeconds = 10, LargeSkipSeconds = 30 };
+SkipPreferences.MoveToVersion2(untouched);
+Check(untouched.SkipBackwardSeconds == 15 && untouched.SkipForwardSeconds == 15 && untouched.LargeSkipSeconds == 30, "skips still at the old defaults move to 15 s");
+var chosen = new AppSettings { SkipBackwardSeconds = 5, SkipForwardSeconds = 10, LargeSkipSeconds = 60 };
+SkipPreferences.MoveToVersion2(chosen);
+Check(chosen.SkipBackwardSeconds == 5 && chosen.SkipForwardSeconds == 60 && chosen.LargeSkipSeconds == 60, "a chosen back skip and large jump stay, and the forward button keeps the value it had");
 
 static MpvTrack Sub(int id, string? lang, string? title, bool forced = false) => new(id, "sub", title, lang, false, false, forced);
 List<MpvTrack> nextFile = [Sub(1, "eng", "Signs", forced: true), Sub(2, "eng", null), Sub(3, "eng", "English (SDH)"), Sub(4, null, "Deutsch")];

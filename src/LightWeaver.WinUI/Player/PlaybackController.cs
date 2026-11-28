@@ -661,10 +661,12 @@ internal sealed class PlaybackController : IDisposable
     private bool EnsurePlayer()
     {
         if (_player is not null) return true;
+        DisplayTarget display;
         try
         {
             var (width, height) = _surface.BufferPixels;
-            var target = new MpvVideoTarget.Composition(Math.Max(1, width), Math.Max(1, height), DisplayProbe.ForWindow(_window()));
+            display = DisplayProbe.ForWindow(_window());
+            var target = new MpvVideoTarget.Composition(Math.Max(1, width), Math.Max(1, height), display);
             _player = MpvPlayer.Create(target, new WinUiDispatcher(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()), _settings);
             _applied = LiveSettings.Of(_settings);
         }
@@ -681,6 +683,7 @@ internal sealed class PlaybackController : IDisposable
         _surface.SetSubtitleBase(_settings.SubtitleBasePosition);
         ViewModel.Attach(_player);
         SyncPlay?.AttachPlayer(_player);
+        ViewModel.SetDisplay(display);
         ViewModel.ApplyRtxDefaults(_settings);
         _reporter = new PlaybackReporter(() => Session.Client, () => (_player?.TimePos ?? 0, _player?.Pause ?? true));
         _player.FileLoaded += OnFileLoaded;
@@ -711,7 +714,12 @@ internal sealed class PlaybackController : IDisposable
     }
 
     /// <summary>The display under the window changed (another monitor, HDR switched).</summary>
-    public void Retarget() => _player?.Retarget(DisplayProbe.ForWindow(_window()));
+    public void Retarget(DisplayTarget? display = null)
+    {
+        var target = display ?? DisplayProbe.ForWindow(_window());
+        _player?.Retarget(target);
+        ViewModel.SetDisplay(target);
+    }
 
     private void OnFileLoaded(int generation)
     {

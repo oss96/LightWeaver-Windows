@@ -25,17 +25,26 @@ public sealed record DisplayTarget(bool Hdr, bool TenBit, float PeakNits, float 
 {
     public static DisplayTarget Sdr { get; } = new(false, false, 0, 0);
 
+    /// <summary>The display's reported HDR peak luminance in nits when Windows HDR is active and the
+    /// metadata is finite and usable (1 to 10,000 nits); null on SDR displays or missing metadata.</summary>
+    public int? DetectedHdrPeakNits
+        => Hdr && float.IsFinite(PeakNits) && PeakNits is >= 1f and <= 10_000f
+            ? (int)Math.Round(PeakNits)
+            : null;
+
     /// <summary>The mpv options that recreate window mode's own display probe.</summary>
     public IReadOnlyList<(string Name, string Value)> MpvOptions()
     {
-        var peak = Hdr ? PeakNits : 203f;
-        var contrast = peak > 0 && MinNits > 0 ? Math.Clamp(peak / MinNits, 10, 1_000_000) : 0;
+        var validPeak = float.IsFinite(PeakNits) && PeakNits > 0 ? PeakNits : 0f;
+        var validMin = float.IsFinite(MinNits) && MinNits > 0 ? MinNits : 0f;
+        var peak = Hdr ? validPeak : 203f;
+        var contrast = peak > 0 && validMin > 0 ? Math.Clamp(peak / validMin, 10, 1_000_000) : 0;
         return
         [
             ("d3d11-output-format", Hdr || TenBit ? "rgb10_a2" : "auto"),
             ("d3d11-output-csp", Hdr ? "pq" : "auto"),
             ("target-colorspace-hint", Hdr ? "yes" : "auto"),
-            ("target-peak", Hdr && PeakNits > 0 ? PeakNits.ToString("0", CultureInfo.InvariantCulture) : "auto"),
+            ("target-peak", Hdr && validPeak > 0 ? validPeak.ToString("0", CultureInfo.InvariantCulture) : "auto"),
             ("target-contrast", contrast > 0 ? contrast.ToString("0", CultureInfo.InvariantCulture) : "auto"),
             ("target-gamut", Gamut ?? "auto"),
         ];

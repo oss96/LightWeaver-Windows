@@ -97,7 +97,7 @@
                                 </Button>
                                 <Button x:Name="JumpBackButton" Style="{StaticResource LwSubtleButton}" Width="38" Height="38" Foreground="White" Click="OnJumpBack"
                                         AutomationProperties.AutomationId="PlayerJumpBack">
-                                    <FontIcon Style="{StaticResource LwIcon}" FontSize="18" Glyph="{x:Bind t:Icons.SkipBack10}" />
+                                    <c:SkipIcon x:Name="JumpBackIcon" Size="18" />
                                 </Button>
                             </StackPanel>
                             <Button x:Name="PlayPauseButton" Style="{StaticResource LwSubtleButton}" Width="40" Height="38" Foreground="White" Click="OnPlayPause"
@@ -107,7 +107,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <Button x:Name="JumpForwardButton" Style="{StaticResource LwSubtleButton}" Width="38" Height="38" Foreground="White" Click="OnJumpForward"
                                         AutomationProperties.AutomationId="PlayerJumpForward">
-                                    <FontIcon Style="{StaticResource LwIcon}" FontSize="18" Glyph="{x:Bind t:Icons.SkipForward30}" />
+                                    <c:SkipIcon x:Name="JumpForwardIcon" Size="18" Forward="True" />
                                 </Button>
                                 <Button x:Name="NextChapterButton" Style="{StaticResource LwSubtleButton}" Width="38" Height="38" Foreground="White" AllowFocusOnInteraction="False" Click="OnNextChapter"
                                         Visibility="Collapsed" AutomationProperties.AutomationId="PlayerNextChapter">

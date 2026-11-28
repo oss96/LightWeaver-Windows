@@ -164,6 +164,37 @@ Paths in the Code column are under `src/LightWeaver.WinUI/`; design files are un
 
 ## Changes
 
+### 2026-11-28 · Settings › Video: RTX HDR brightness follows the display
+- What changed: the "RTX Video HDR brightness" row holds a "Match display" label and toggle
+  (`SettingsRtxAutoPeak`) before its number box (`SettingsRtxPeak`, row `SettingsRtxPeakRow`). The
+  row's description (`SettingsRtxDisplayStatus`) reads "HDR active on this display (N nits)" when
+  the window's monitor reports an HDR peak, and the row's usual hint otherwise. While the toggle is
+  on, the number box is disabled and shows the value in use; it updates when the window moves to
+  another monitor or Windows HDR is switched. A first version gave the toggle its own row and the
+  description five status variants; the owner asked for one row and fewer strings.
+- Why: a typed peak had to be looked up per monitor and was wrong as soon as the window moved to
+  another one (LWW-87).
+- Proposal: none.
+- Chosen option: applied at once with the ticket.
+
+### 2026-11-17 · Skip icons show the set seconds; typed skips
+- What changed: the Back and Forward icons in the player bar, the detail page's preview bar and
+  the Settings › Skipping rows show the seconds set instead of a fixed 10 and 30. `SkipIcon`
+  keeps the icon font's arrow, clipped above its digits at 0.47 em (clear of the digits in both
+  Segoe Fluent Icons and Segoe MDL2 Assets), and sets the number below it in Semibold, cap height
+  0.436 em from 0.5 em, where the font draws its own digits. Skip back and Skip forward are
+  number boxes (the Countdown row's stepper), 1 to 99 s so the number stays two digits, 15 s by
+  default, each with a description naming its button and key. Skip forward now sets the forward
+  button and the Right key, as Skip back sets the back button and the Left key. Large jump, the
+  Ctrl+Left / Ctrl+Right seek the 1.x app had as its own field, is its own number box again
+  (1 to 600 s, 30 s by default, `Icons.Clock` as on Media seek). Skip intros uses
+  `Icons.NextChapter`.
+- Why: the owner set other intervals and the icons still read 10 and 30, wanted to type any
+  value, and found a "30" on Skip intros meaningless; skipping an intro jumps past one part of
+  the episode, as Next chapter does.
+- Proposal: none.
+- Chosen option: applied at once at the owner's request.
+
 ### 2026-11-17 · Player: volume at the start, the transport centred around Play
 - What changed: the bar's button row has three groups. Mute and the volume slider stand alone at
   the start. Play/Pause is centred on the row, the buttons that go back on its left and those that

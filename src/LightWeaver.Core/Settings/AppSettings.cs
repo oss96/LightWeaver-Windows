@@ -90,8 +90,22 @@ public sealed class AppSettings
     }
     public bool RtxVsrDefault { get; set; }
     public bool RtxHdrDefault { get; set; }
-    /// <summary>Max luminance mpv tags RTX Video HDR output with, in nits.</summary>
-    public int RtxHdrMaxLumaNits { get; set; } = 1000;
+    /// <summary>When on, RTX Video HDR follows the current monitor's reported HDR peak luminance
+    /// (bounded to the RTX HDR range), falling back to <see cref="RtxHdrMaxLumaNits"/> when the
+    /// display has no usable HDR peak.</summary>
+    public bool RtxHdrAutoPeak { get; set; } = true;
+    public const int MinRtxHdrMaxLumaNits = 400;
+    public const int MaxRtxHdrMaxLumaNits = 2000;
+    public const int DefaultRtxHdrMaxLumaNits = 1000;
+    private int _rtxHdrMaxLumaNits = DefaultRtxHdrMaxLumaNits;
+    /// <summary>Max luminance mpv tags RTX Video HDR output with, in nits. Used directly when
+    /// <see cref="RtxHdrAutoPeak"/> is off, and as the fallback when auto-detect has no HDR peak.
+    /// Values from older or edited files are bounded.</summary>
+    public int RtxHdrMaxLumaNits
+    {
+        get => _rtxHdrMaxLumaNits;
+        set => _rtxHdrMaxLumaNits = Math.Clamp(value, MinRtxHdrMaxLumaNits, MaxRtxHdrMaxLumaNits);
+    }
 
     // Subtitles
     /// <summary>Scales image subs (and multiplies text subs); font size below is the
@@ -166,10 +180,27 @@ public sealed class AppSettings
     // Behavior
     public bool AutoSkipIntro { get; set; }
     public bool AutoSkipCredits { get; set; }
-    public int SkipForwardSeconds { get; set; } = 10;
-    public int SkipBackwardSeconds { get; set; } = 10;
+    private int _skipForwardSeconds = SkipPreferences.DefaultSeconds;
+    /// <summary>The forward button and the Right key.</summary>
+    public int SkipForwardSeconds
+    {
+        get => _skipForwardSeconds;
+        set => _skipForwardSeconds = SkipPreferences.Clamp(value);
+    }
+    private int _skipBackwardSeconds = SkipPreferences.DefaultSeconds;
+    /// <summary>The back button and the Left key.</summary>
+    public int SkipBackwardSeconds
+    {
+        get => _skipBackwardSeconds;
+        set => _skipBackwardSeconds = SkipPreferences.Clamp(value);
+    }
+    private int _largeSkipSeconds = SkipPreferences.DefaultLargeSeconds;
     /// <summary>The Ctrl+Left / Ctrl+Right large seek, one value for both directions.</summary>
-    public int LargeSkipSeconds { get; set; } = 30;
+    public int LargeSkipSeconds
+    {
+        get => _largeSkipSeconds;
+        set => _largeSkipSeconds = SkipPreferences.ClampLarge(value);
+    }
     public bool AutoPlayNextEpisode { get; set; } = true;
     /// <summary>v2: Play on a detail page opens the video full screen instead of in the preview.</summary>
     public bool AutoFullscreen { get; set; }

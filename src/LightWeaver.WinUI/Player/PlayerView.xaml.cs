@@ -654,7 +654,7 @@ public sealed partial class PlayerView : UserControl
     private void OnBack(object sender, RoutedEventArgs e) => LeaveRequested?.Invoke(this, EventArgs.Empty);
     private void OnPlayPause(object sender, RoutedEventArgs e) => Vm?.TogglePauseCommand.Execute(null);
     private void OnJumpBack(object sender, RoutedEventArgs e) => Vm?.JumpBack();
-    private void OnJumpForward(object sender, RoutedEventArgs e) => Vm?.JumpForwardLarge();
+    private void OnJumpForward(object sender, RoutedEventArgs e) => Vm?.JumpForward();
     private void OnPreviousChapter(object sender, RoutedEventArgs e) => Vm?.PreviousChapter();
     private void OnNextChapter(object sender, RoutedEventArgs e) => Vm?.NextChapter();
     private void OnPrevious(object sender, RoutedEventArgs e) => Vm?.GoPrevious();
@@ -1037,7 +1037,9 @@ public sealed partial class PlayerView : UserControl
         SetName(PositionButton, L.Text("Player.GoToTime"));
         SetName(TimeEditBox, L.Text("Player.GoToTime"), L.Text("OverlayWindow.SsMmSsOrHhMmSs.f3d1e5a4"));
         SetName(JumpBackButton, L.Format("Player.JumpBackBy", App.Settings.SkipBackwardSeconds));
-        SetName(JumpForwardButton, L.Format("Player.JumpForwardBy", App.Settings.LargeSkipSeconds));
+        SetName(JumpForwardButton, L.Format("Player.JumpForwardBy", App.Settings.SkipForwardSeconds));
+        JumpBackIcon.Seconds = App.Settings.SkipBackwardSeconds;
+        JumpForwardIcon.Seconds = App.Settings.SkipForwardSeconds;
         SetName(PreviousChapterButton, L.Text("Player.PreviousChapter"));
         SetName(NextChapterButton, L.Text("Player.NextChapter"));
         SetName(PreviousButton, L.Text("Player.Previous"));

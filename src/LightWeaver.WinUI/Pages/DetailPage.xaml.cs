@@ -506,7 +506,9 @@ public sealed partial class DetailPage : UserControl, INavPage
         StartText.Text = ItemMenu.Clock(_start);
         ShowStartBar();
         SetButtonName(JumpBackButton, L.Format("Player.JumpBackBy", App.Settings.SkipBackwardSeconds));
-        SetButtonName(JumpForwardButton, L.Format("Player.JumpForwardBy", App.Settings.LargeSkipSeconds));
+        SetButtonName(JumpForwardButton, L.Format("Player.JumpForwardBy", App.Settings.SkipForwardSeconds));
+        JumpBackIcon.Seconds = App.Settings.SkipBackwardSeconds;
+        JumpForwardIcon.Seconds = App.Settings.SkipForwardSeconds;
         SetButtonName(InfoButton, L.Text("Player.Info"));
         SetButtonName(FullscreenButton, L.Text("Detail.PlayFullscreen"));
         AutomationProperties.SetName(StartSlider, L.Text("Detail.StartAt"));
@@ -738,7 +740,7 @@ public sealed partial class DetailPage : UserControl, INavPage
     /// <summary>The bar's back and forward buttons move where Play starts.</summary>
     private void OnJumpBack(object sender, RoutedEventArgs e) => MoveStart(-App.Settings.SkipBackwardSeconds);
 
-    private void OnJumpForward(object sender, RoutedEventArgs e) => MoveStart(App.Settings.LargeSkipSeconds);
+    private void OnJumpForward(object sender, RoutedEventArgs e) => MoveStart(App.Settings.SkipForwardSeconds);
 
     private void MoveStart(int seconds) => StartSlider.Value = Math.Clamp(StartSlider.Value + seconds, 0, StartSlider.Maximum);
 

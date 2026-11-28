@@ -843,6 +843,26 @@ sets `Updater.SessionEnding` on `WM_QUERYENDSESSION` and clears it when `WM_ENDS
 session goes on, so a logoff, a shutdown or the Restart Manager closing the app never starts an
 installer.
 
+## Display HDR detection and the RTX HDR peak
+
+`DisplayProbe.ForWindow` reads the window's monitor as mpv's window mode would: the DXGI output
+whose `HMONITOR` holds the window and is attached to the desktop, through `IDXGIOutput6::GetDesc1`.
+HDR is active when its color space is `RGB_FULL_G2084_NONE_P2020`; the peak counts only while HDR
+is active and lies between 1 and 10,000 nits (`DisplayTarget.DetectedHdrPeakNits`).
+
+`RtxHdrPeak.Resolve` gives RTX Video HDR the detected peak, bounded to 400 to 2000 nits, while
+`RtxHdrAutoPeak` is on and the monitor reports one, and the typed `RtxHdrMaxLumaNits` otherwise.
+Settings version 3 turns auto-detection on only for installs still at the old 1000-nit default;
+a typed peak keeps manual mode.
+
+`MainWindow.Display.cs` probes again on `WM_DISPLAYCHANGE` (a window subclass),
+`DisplayInformation.AdvancedColorInfoChanged`, a move or resize of the window, and activation; the
+first two also probe once more 350 ms later, because DWM can finish the color-space switch after
+announcing it. A refresh that finds a different monitor or `DisplayTarget` retargets mpv, hands
+the new display to `PlayerViewModel.SetDisplay` (which resends the RTX filter only when the
+resolved peak changes while RTX HDR is on) and raises `IAppShell.DisplayChanged` for the
+Settings row. After `Closed` a queued refresh does nothing.
+
 ## SyncPlay drift and group audio
 
 Between commands, `SyncPlayScheduler.ResolveDrift` compares the player with where the last

@@ -37,7 +37,8 @@ public sealed partial class SettingsPage : Grid, INavPage
     private string _section = "server";
     private bool _showedUpdates;
 
-    private sealed record Row(string Label, string? Description, string? Glyph, FrameworkElement Control, string? AutomationId = null, TextBlock? LiveDescription = null, Action<Border, Grid>? Configure = null);
+    /// <summary>A settings row. <paramref name="SearchText"/> holds visible text inside the control that search also matches.</summary>
+    private sealed record Row(string Label, string? Description, string? Glyph, FrameworkElement Control, string? AutomationId = null, TextBlock? LiveDescription = null, Action<Border, Grid>? Configure = null, FrameworkElement? Icon = null, string? SearchText = null);
     private sealed record Group(string? Title, IReadOnlyList<Row> Rows, IReadOnlyList<Button>? Foot = null, FrameworkElement? Extra = null);
 
     public SettingsPage(IAppShell shell, string? section = null)
@@ -207,7 +208,9 @@ public sealed partial class SettingsPage : Grid, INavPage
     }
 
     private static bool Matches(Row row, string query)
-        => row.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase) || (row.Description?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false);
+        => row.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || (row.Description?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false)
+            || (row.SearchText?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false);
 
     private static StackPanel GroupView(Group group)
     {
@@ -235,9 +238,8 @@ public sealed partial class SettingsPage : Grid, INavPage
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (row.Glyph is { } glyph)
+        if ((row.Icon ?? (row.Glyph is { } glyph ? Ui.Icon(glyph, RowIconSize) : null)) is { } icon)
         {
-            var icon = Ui.Icon(glyph, RowIconSize);
             icon.Width = RowIconSize;
             icon.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(icon);
@@ -304,26 +306,18 @@ public sealed partial class SettingsPage : Grid, INavPage
         return track;
     }
 
-    private static NumberBox Stepper(int value, int min, int max, Action<int> set)
+    private static NumberBox Stepper(int value, int min, int max, Action<int> set, int step = 1)
     {
-        var box = new NumberBox { Value = value, Minimum = min, Maximum = max, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, SmallChange = 1, MinWidth = 120 };
+        var box = new NumberBox { Value = value, Minimum = min, Maximum = max, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, SmallChange = step, MinWidth = 120 };
         box.ValueChanged += (_, e) => { if (!double.IsNaN(e.NewValue)) { set((int)Math.Round(e.NewValue)); Save(); } };
         return box;
     }
 
-    private static Slider SliderFor(double value, double min, double max, double step, Action<double> set, Func<double, string>? describe = null)
+    private static Slider SliderFor(double value, double min, double max, double step, Action<double> set)
     {
         var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = step, Value = value, Width = 220 };
-        if (describe is not null) slider.ThumbToolTipValueConverter = new Converter(describe);
         slider.ValueChanged += (_, e) => { set(e.NewValue); Save(); };
         return slider;
-    }
-
-    private sealed partial class Converter(Func<double, string> describe) : Microsoft.UI.Xaml.Data.IValueConverter
-    {
-        public object Convert(object value, Type targetType, object parameter, string language) => describe(System.Convert.ToDouble(value, CultureInfo.InvariantCulture));
-
-        public object ConvertBack(object value, Type targetType, object parameter, string language) => value;
     }
 
     private static Button ButtonFor(string label, Action click, bool accent = false, string? automationId = null)
@@ -497,12 +491,15 @@ public sealed partial class SettingsPage : Grid, INavPage
             new Row(L.Text("Settings.AudioLanguage"), null, Theme.Icons.Volume, Choices(languages, _settings.PreferredAudioLanguage, v => _settings.PreferredAudioLanguage = v), "SettingsAudioLanguage"),
             new Row(L.Text("Settings.SubtitleLanguage"), L.Text("Settings.SubtitleLanguageHint"), Theme.Icons.Subtitles, Choices(languages, _settings.PreferredSubtitleLanguage, v => _settings.PreferredSubtitleLanguage = v), "SettingsSubtitleLanguage"),
         ]);
+        var skipBackIcon = new SkipIcon { Size = RowIconSize, Seconds = _settings.SkipBackwardSeconds };
+        var skipForwardIcon = new SkipIcon { Size = RowIconSize, Forward = true, Seconds = _settings.SkipForwardSeconds };
         yield return new Group(L.Text("Settings.Skipping"),
         [
-            new Row(L.Text("Settings.SkipIntros"), L.Text("Settings.SkipIntrosHint"), Theme.Icons.SkipForward30, Toggle(_settings.AutoSkipIntro, v => _settings.AutoSkipIntro = v), "SettingsSkipIntros"),
+            new Row(L.Text("Settings.SkipIntros"), L.Text("Settings.SkipIntrosHint"), Theme.Icons.NextChapter, Toggle(_settings.AutoSkipIntro, v => _settings.AutoSkipIntro = v), "SettingsSkipIntros"),
             new Row(L.Text("Settings.SkipCredits"), null, Theme.Icons.Next, Toggle(_settings.AutoSkipCredits, v => _settings.AutoSkipCredits = v), "SettingsSkipCredits"),
-            new Row(L.Text("Settings.SkipBack"), null, Theme.Icons.SkipBack10, Segments("SettingsSkipBack", [.. new[] { 5, 10, 15, 30 }.Select(s => (s, L.Format("Settings.Seconds", s)))], _settings.SkipBackwardSeconds, v => _settings.SkipBackwardSeconds = v)),
-            new Row(L.Text("Settings.SkipForward"), null, Theme.Icons.SkipForward30, Segments("SettingsSkipForward", [.. new[] { 10, 15, 30, 60 }.Select(s => (s, L.Format("Settings.Seconds", s)))], _settings.LargeSkipSeconds, v => _settings.LargeSkipSeconds = v)),
+            new Row(L.Text("Settings.SkipBack"), L.Text("Settings.SkipBackHint"), null, Stepper(_settings.SkipBackwardSeconds, SkipPreferences.MinimumSeconds, SkipPreferences.MaximumSeconds, v => _settings.SkipBackwardSeconds = skipBackIcon.Seconds = v), "SettingsSkipBack", Icon: skipBackIcon),
+            new Row(L.Text("Settings.SkipForward"), L.Text("Settings.SkipForwardHint"), null, Stepper(_settings.SkipForwardSeconds, SkipPreferences.MinimumSeconds, SkipPreferences.MaximumSeconds, v => _settings.SkipForwardSeconds = skipForwardIcon.Seconds = v), "SettingsSkipForward", Icon: skipForwardIcon),
+            new Row(L.Text("Settings.LargeSkip"), L.Text("Settings.LargeSkipHint"), Theme.Icons.Clock, Stepper(_settings.LargeSkipSeconds, SkipPreferences.MinimumSeconds, SkipPreferences.MaximumLargeSeconds, v => _settings.LargeSkipSeconds = v), "SettingsLargeSkip"),
         ]);
         yield return new Group(L.Text("Settings.UpNext"),
         [
@@ -610,11 +607,64 @@ public sealed partial class SettingsPage : Grid, INavPage
         [
             new Row(L.Text("Settings.HardwareDecoding"), L.Text("Settings.HardwareDecodingHint"), Theme.Icons.Videocam, Toggle(_settings.HardwareDecoding, v => _settings.HardwareDecoding = v), "SettingsHardwareDecoding"),
         ]);
+        var displayStatus = new TextBlock();
+        AutomationProperties.SetAutomationId(displayStatus, "SettingsRtxDisplayStatus");
+        var syncingPeak = false;
+        var peakBox = new NumberBox
+        {
+            Value = _settings.RtxHdrMaxLumaNits,
+            Minimum = AppSettings.MinRtxHdrMaxLumaNits,
+            Maximum = AppSettings.MaxRtxHdrMaxLumaNits,
+            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
+            SmallChange = 50,
+            MinWidth = 120,
+        };
+        AutomationProperties.SetName(peakBox, L.Text("Settings.RtxPeak"));
+        AutomationProperties.SetAutomationId(peakBox, "SettingsRtxPeak");
+        var autoPeakToggle = new ToggleSwitch { IsOn = _settings.RtxHdrAutoPeak, OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(autoPeakToggle, L.Text("Settings.RtxAutoPeak"));
+        AutomationProperties.SetAutomationId(autoPeakToggle, "SettingsRtxAutoPeak");
+        var peakControl = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        peakControl.Children.Add(new TextBlock { Text = L.Text("Settings.RtxAutoPeak"), VerticalAlignment = VerticalAlignment.Center });
+        peakControl.Children.Add(autoPeakToggle);
+        peakControl.Children.Add(peakBox);
+        void SyncRtxPeak()
+        {
+            var display = _shell.CurrentDisplay;
+            var effective = RtxHdrPeak.Resolve(_settings.RtxHdrAutoPeak, _settings.RtxHdrMaxLumaNits, display);
+            syncingPeak = true;
+            try
+            {
+                peakBox.IsEnabled = !_settings.RtxHdrAutoPeak;
+                peakBox.Value = effective;
+            }
+            finally { syncingPeak = false; }
+            displayStatus.Text = display.DetectedHdrPeakNits is { } reported
+                ? L.Format("Settings.RtxDisplayHdrPeak", reported)
+                : L.Text("Settings.RtxPeakHint");
+        }
+        autoPeakToggle.Toggled += (_, _) =>
+        {
+            _settings.RtxHdrAutoPeak = autoPeakToggle.IsOn;
+            Save();
+            SyncRtxPeak();
+        };
+        peakBox.ValueChanged += (_, e) =>
+        {
+            if (syncingPeak || double.IsNaN(e.NewValue)) return;
+            _settings.RtxHdrMaxLumaNits = (int)Math.Round(e.NewValue);
+            Save();
+            SyncRtxPeak();
+        };
+        void OnDisplayChanged(object? sender, EventArgs e) => SyncRtxPeak();
+        autoPeakToggle.Loaded += (_, _) => { _shell.DisplayChanged -= OnDisplayChanged; _shell.DisplayChanged += OnDisplayChanged; SyncRtxPeak(); };
+        autoPeakToggle.Unloaded += (_, _) => _shell.DisplayChanged -= OnDisplayChanged;
+        SyncRtxPeak();
         yield return new Group(L.Text("Settings.Rtx"),
         [
             new Row(L.Text("Settings.RtxVsr"), L.Text("Settings.RtxVsrHint"), Theme.Icons.Videocam, Toggle(_settings.RtxVsrDefault, v => _settings.RtxVsrDefault = v), "SettingsRtxVsr"),
             new Row(L.Text("Settings.RtxHdr"), L.Text("Settings.RtxHdrHint"), Theme.Icons.Videocam, Toggle(_settings.RtxHdrDefault, v => _settings.RtxHdrDefault = v), "SettingsRtxHdr"),
-            new Row(L.Text("Settings.RtxPeak"), L.Text("Settings.RtxPeakHint"), Theme.Icons.Videocam, SliderFor(_settings.RtxHdrMaxLumaNits, 400, 2000, 50, v => _settings.RtxHdrMaxLumaNits = (int)v, v => L.Format("Settings.Nits", (int)v)), "SettingsRtxPeak"),
+            new Row(L.Text("Settings.RtxPeak"), L.Text("Settings.RtxPeakHint"), Theme.Icons.Videocam, peakControl, "SettingsRtxPeakRow", LiveDescription: displayStatus, SearchText: L.Text("Settings.RtxAutoPeak")),
         ]);
         int[] bitrates = [0, 60, 40, 20, 10, 8, 4, 2];
         yield return new Group(L.Text("Settings.Streaming"),

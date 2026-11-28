@@ -111,7 +111,6 @@ public sealed partial class MainWindow
         AppWindow.Changed += (_, e) =>
         {
             if (e.DidPositionChange || e.DidSizeChange || e.DidPresenterChange) UpdateDisplaySize();
-            if (e.DidPositionChange && _playerMode != PlayerMode.Hidden) _playback?.Retarget();
             if ((e.DidPositionChange || e.DidSizeChange) && _fullscreen is { } fullscreen) fullscreen.Reassert();
             if (e.DidPresenterChange) _playerView?.SetFullscreen(IsOsFullscreen);
         };

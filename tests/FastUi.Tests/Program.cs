@@ -331,6 +331,25 @@ foreach (var project in Directory.EnumerateFiles(root, "*.csproj", SearchOption.
 }
 Requires("Controls/CardRow.cs", "_scroller.ScrollPresenter is { } presenter", "AutomationProperties.SetAutomationId(presenter, prefix + \"Items\" + key)");
 
+// 12. The skip icons show the set seconds, in the player bar, the detail page bar and Settings › Skipping.
+foreach (var xaml in new[] { "Player/PlayerView.xaml", "Pages/DetailPage.xaml" })
+{
+    Requires(xaml, "<c:SkipIcon x:Name=\"JumpBackIcon\"", "<c:SkipIcon x:Name=\"JumpForwardIcon\"");
+    Requires(xaml + ".cs", "JumpBackIcon.Seconds = App.Settings.SkipBackwardSeconds;", "JumpForwardIcon.Seconds = App.Settings.SkipForwardSeconds;");
+}
+Requires("Pages/SettingsPage.cs", "_settings.SkipBackwardSeconds = skipBackIcon.Seconds = v", "_settings.SkipForwardSeconds = skipForwardIcon.Seconds = v", "Theme.Icons.NextChapter, Toggle(_settings.AutoSkipIntro", "v => _settings.LargeSkipSeconds = v), \"SettingsLargeSkip\"");
+Requires("Player/PlayerView.xaml.cs", "OnJumpForward(object sender, RoutedEventArgs e) => Vm?.JumpForward();");
+Requires("Pages/DetailPage.xaml.cs", "OnJumpForward(object sender, RoutedEventArgs e) => MoveStart(App.Settings.SkipForwardSeconds);");
+
+// 13. Monitor HDR capability auto-detection drives RTX Video HDR brightness, tracks WM_DISPLAYCHANGE
+//     and monitor switches live, and shows the current display's HDR status in Settings › Video.
+Requires("Player/DisplayProbe.cs", "d.AttachedToDesktop == 0", "float.IsFinite(d.MaxLuminance)");
+Requires("Pages/SettingsPage.cs", "peakControl.Children.Add(autoPeakToggle);", "peakControl.Children.Add(peakBox);", "peakControl, \"SettingsRtxPeakRow\", LiveDescription: displayStatus, SearchText: L.Text(\"Settings.RtxAutoPeak\")", "row.SearchText?.Contains(query", "SetName(autoPeakToggle, L.Text(\"Settings.RtxAutoPeak\"))", "L.Format(\"Settings.RtxDisplayHdrPeak\", reported)");
+Requires("Shell/MainWindow.xaml.cs", "InitializeDisplay();");
+Requires("Shell/MainWindow.Display.cs", "WmDisplayChange = 0x007E", "AdvancedColorInfoChanged +=", "e.DidPositionChange || e.DidSizeChange", "if (_displayClosed) return;", "RefreshDisplay()", "_playback?.Retarget(display)", "DisplayChanged?.Invoke(this, EventArgs.Empty)");
+Requires("Player/PlaybackController.cs", "ViewModel.SetDisplay(display);", "ViewModel.SetDisplay(target);");
+Requires("Pages/SettingsPage.cs", "SettingsRtxAutoPeak", "SettingsRtxDisplayStatus", "RtxHdrPeak.Resolve(", "_shell.DisplayChanged += OnDisplayChanged", "_shell.DisplayChanged -= OnDisplayChanged");
+
 foreach (var f in failures) Console.WriteLine("FAIL " + f);
 Console.WriteLine($"Fast UI check: {files.Count} files, {flyouts} flyouts, {failures.Count} failures.");
 return failures.Count == 0 ? 0 : 1;

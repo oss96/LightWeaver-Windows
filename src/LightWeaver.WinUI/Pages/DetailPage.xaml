@@ -93,11 +93,11 @@
                                 </Button>
                                 <Button x:Name="JumpBackButton" Style="{StaticResource LwSubtleButton}" Width="38" Height="38" Foreground="White" Click="OnJumpBack"
                                         AutomationProperties.AutomationId="DetailJumpBack">
-                                    <FontIcon Style="{StaticResource LwIcon}" FontSize="18" Glyph="{x:Bind t:Icons.SkipBack10}" />
+                                    <c:SkipIcon x:Name="JumpBackIcon" Size="18" />
                                 </Button>
                                 <Button x:Name="JumpForwardButton" Style="{StaticResource LwSubtleButton}" Width="38" Height="38" Foreground="White" Click="OnJumpForward"
                                         AutomationProperties.AutomationId="DetailJumpForward">
-                                    <FontIcon Style="{StaticResource LwIcon}" FontSize="18" Glyph="{x:Bind t:Icons.SkipForward30}" />
+                                    <c:SkipIcon x:Name="JumpForwardIcon" Size="18" Forward="True" />
                                 </Button>
                             </StackPanel>
                             <c:WrapPanel HorizontalSpacing="2" VerticalSpacing="2">

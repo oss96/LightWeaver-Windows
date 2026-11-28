@@ -27,7 +27,7 @@ public static class SettingsStore
 
     /// <summary>Schema the shipped defaults describe. Bumped only when a default CHANGES and the
     /// old value has to be moved on existing installs — see <see cref="Migrate"/>.</summary>
-    private const int CurrentSettingsVersion = 1;
+    private const int CurrentSettingsVersion = 3;
 
     /// <summary>Set when the file EXISTS but the OS refused to let us read it. Distinct from a
     /// corrupt file, and the difference decides whether <see cref="Save"/> may overwrite it — see
@@ -112,6 +112,10 @@ public static class SettingsStore
             if (settings.SkipForwardSeconds == 30)
                 settings.SkipForwardSeconds = 10;
         }
+        if (settings.SettingsVersion < 2)
+            SkipPreferences.MoveToVersion2(settings);
+        if (settings.SettingsVersion < 3)
+            Player.RtxHdrPeak.MoveToVersion3(settings);
 
         settings.SettingsVersion = CurrentSettingsVersion;
         // Unguarded on purpose: Save swallows and logs its own IO failures, so this cannot throw
