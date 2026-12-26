@@ -132,12 +132,13 @@ Requires("Pages/SettingsPage.cs", "UpNextPreferences.MaximumCountdownSeconds", "
 Requires("Shell/MainWindow.Zoom.cs", "Root.PreviewKeyDown += OnZoomKey", "UiZoom.SetLimitToScreen(", "UiZoom.Wheel(");
 Requires("Shell/MainWindow.Navigation.cs", "CachedBanner.IsOpen", "OfflinePlan.For(", "CachedRetryNow");
 Requires("Shell/MainWindow.Downloads.cs", "DownloadAudioChoice", "DownloadSubtitleChoice", "DownloadTracks.ForTitle(", "DownloadTracks.Build(");
+Requires("Pages/DownloadsPage.cs", "var progress = DownloadsModel.DownloadedFraction(item) ?? 0;");
 Requires("Shell/IAppShell.cs", "void PlayDownload(DownloadItem download, PlayOrigin? from = null)");
 Requires("Controls/MediaCard.xaml.cs", "internal PlayOrigin Origin => new(Art, Picture.Source)");
 Requires("Controls/CardRow.cs", "Action<MediaItem, PlayOrigin>? Open", "card.Invoked += (_, i) => open(i, card.Origin)");
 Requires("Pages/HomePage.cs", "Open = (item, origin) => { if (shell.Connectivity.IsOffline) shell.Play(item, from: origin); else shell.OpenItem(item); }");
 Requires("Shell/ServerUnreachableView.xaml.cs", "Open = (item, origin) => shell.Play(item, from: origin)");
-Requires("Pages/DownloadsPage.cs", "_shell.PlayDownload(row.Item, row.Origin)", "public PlayOrigin Origin => new(_thumb, _image.Source)");
+Requires("Pages/DownloadsPage.cs", "SetColumn(_right, 1)", "var split = !narrow && sections.Any(s => s.Section != DownloadSection.Downloaded);", "_shell.PlayDownload(row.Item, row.Origin)", "public PlayOrigin Origin => new(_thumb, _image.Source)");
 var downloadsPage = File.ReadAllText(Path.Combine(app, "Pages/DownloadsPage.cs"));
 if (Regex.Matches(downloadsPage, @"\(\) => _page\.Play\(this\)").Count != 2)
     failures.Add("Both completed and running downloads must play from their row artwork");
@@ -320,8 +321,12 @@ Requires("Pages/DetailPage.xaml.cs", "if (_changingWatched) return;", "await Loa
 
 if (File.Exists(Path.Combine(root, "src", "LightWeaver", "LightWeaver.csproj")))
     failures.Add("The retired WPF project must not return");
-foreach (var project in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
-    .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")))
+var projects = Directory.EnumerateFiles(root, "*.csproj")
+    .Concat(new[] { "src", "tests", "tools", "shared" }.Select(dir => Path.Combine(root, dir))
+        .Where(Directory.Exists)
+        .SelectMany(dir => Directory.EnumerateFiles(dir, "*.csproj", SearchOption.AllDirectories)))
+    .Where(path => !Rel(path).Split('/').Any(part => part is "bin" or "obj"));
+foreach (var project in projects)
 {
     var document = XDocument.Load(project);
     if (document.Descendants("UseWPF").Any(element => element.Value.Equals("true", StringComparison.OrdinalIgnoreCase))

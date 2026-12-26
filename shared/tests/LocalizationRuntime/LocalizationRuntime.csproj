@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/LightWeaver.Localization/*.cs" Link="%(Filename)%(Extension)" />
+    <!-- Compile the production runtime, without constructing a WPF window. -->
+    <EmbeddedResource Include="fixtures/catalog.json" LogicalName="LightWeaver.Localization.catalog.json" />
+    <EmbeddedResource Include="fixtures/locales/*.json" LogicalName="LightWeaver.Localization.locales.%(Filename).json" />
+  </ItemGroup>
+</Project>

@@ -27,7 +27,7 @@ public static class Updater
     /// <summary>Windows is ending the session, so no installer starts on the way out.</summary>
     public static bool SessionEnding { get; set; }
 
-    public static async Task StartAsync(DispatcherQueue ui, AppSettings settings)
+    public static async Task StartAsync(DispatcherQueue ui, WindowsAppSettings settings)
     {
         s_ui = ui;
         try

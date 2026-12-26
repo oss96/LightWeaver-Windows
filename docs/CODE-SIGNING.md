@@ -211,9 +211,11 @@ an unsigned release believing it was signed. With it, the build stops. The envir
 exists because you run `publish.ps1` / `installer.ps1` / `release.ps1`, never `sign.ps1` directly, so
 its `-Require` switch alone would be unreachable.
 
-Note that `release.ps1 -SkipBuild` uploads whatever `dist\*-setup.exe` already exists. It runs the
-same signature, certificate and version checks, but cannot tell a stale build from a fresh one.
-Prefer a full run for a real release.
+`release.ps1 -SkipBuild` reuses `dist\*-setup.exe` and runs the same signature, certificate and
+version checks. In a git checkout it also requires the `.source.txt` record that `installer.ps1`
+writes next to the setup exe, naming the clean `HEAD` and the setup's SHA-256. A setup built before
+that record existed, or from another commit, has to be built again. Outside git, nothing tells a
+stale build from a fresh one, so prefer a full run for a real release.
 
 ## Timestamping is not optional
 

@@ -8,6 +8,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/LightWeaver.Core/LightWeaver.Core.csproj" />
+    <ProjectReference Include="../../src/LightWeaver.Windows/LightWeaver.Windows.csproj" />
   </ItemGroup>
 </Project>

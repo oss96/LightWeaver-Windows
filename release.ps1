@@ -4,7 +4,8 @@
 #   -NotesFile  publishes these release notes instead of deriving them from commit subjects.
 #               Prefer it: commit subjects are written for whoever maintains the code, and they
 #               read like build plumbing to everyone else.
-# Publishing goes through the gh CLI, which must already be authenticated (gh auth status).
+# Publishing goes through the gh CLI with the token in LIGHTWEAVER_GITHUB_TOKEN, set only for this
+# run. gh gets it as GH_TOKEN for its own calls; stored gh credentials are never used.
 # If a release for the version's tag already exists, its release entry is replaced
 # (the tag itself is kept for history).
 param(
@@ -13,7 +14,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$repo = 'oss96/LightWeaver-Windows'
+$repo = 'github.com/oss96/LightWeaver-Windows'
+$token = $env:LIGHTWEAVER_GITHUB_TOKEN
+if (-not $token) { Write-Error "Set LIGHTWEAVER_GITHUB_TOKEN for this run to a token that can write releases to $repo" }
 
 $props = Join-Path $root 'Directory.Build.props'
 $version = (Select-String -Path $props -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
@@ -66,39 +69,60 @@ if ($setupVersion -ne $version) {
     Write-Error "$setup carries product version '$setupVersion', not $version; installed clients would refuse the update"
 }
 
+# In a git checkout, the installer must come from this commit, clean, as the release gates checked it.
+if (Test-Path -LiteralPath (Join-Path $root '.git')) {
+    $changes = git -C $root status --porcelain --untracked-files=normal
+    if ($LASTEXITCODE -ne 0 -or $changes) { Write-Error 'The checkout has uncommitted changes; release from the clean, tested commit' }
+    $head = git -C $root rev-parse --verify 'HEAD^{commit}'
+    $setupRecord = "$setup.source.txt"
+    $expected = @("commit $head", "sha256 $((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash)")
+    if (-not (Test-Path -LiteralPath $setupRecord) -or (Compare-Object @(Get-Content -LiteralPath $setupRecord) $expected -SyncWindow 0)) {
+        Write-Error "$setup was not built by installer.ps1 from HEAD $head; build it again (drop -SkipBuild)"
+    }
+}
+
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Write-Error 'The gh CLI is not on PATH' }
-# cmd isolates gh's stderr (PS 5.1 turns native stderr into terminating errors).
-cmd /c "gh auth status >nul 2>&1"
-if ($LASTEXITCODE -ne 0) { Write-Error 'gh is not authenticated - run: gh auth login' }
-
-# Replace an existing release entry for this tag (keep the tag itself: no --cleanup-tag).
-cmd /c "gh release view $version --repo $repo >nul 2>&1"
-if ($LASTEXITCODE -eq 0) {
-    Write-Host "Deleting existing release entry for $version (the tag is kept)..."
-    # gh writes progress to stderr, which PS 5.1 turns into a terminating NativeCommandError under
-    # 'Stop' whenever the host redirects it (any non-interactive run). Drop to 'Continue' for the
-    # call itself and judge it by its exit code, which is what actually says whether it worked.
-    $ErrorActionPreference = 'Continue'
-    & gh release delete $version --yes --repo $repo
-    $ghExit = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    if ($ghExit -ne 0) { Write-Error 'Deleting the existing release entry failed' }
-}
-
-Write-Host "Creating release $version with $(Split-Path $setup -Leaf) ($([math]::Round((Get-Item $setup).Length/1MB,1)) MB)..."
-$notes = Join-Path $env:TEMP "lw-release-notes-$version.md"
+$savedGhToken = $env:GH_TOKEN
+$savedGhPrompt = $env:GH_PROMPT_DISABLED
+$env:GH_TOKEN = $token
+$env:GH_PROMPT_DISABLED = '1'
 try {
-    [IO.File]::WriteAllText($notes, $body)
-    # 'Continue' for the same reason as the delete above: gh's upload progress goes to stderr.
-    $ErrorActionPreference = 'Continue'
-    $url = & gh release create $version $setup --title "LightWeaver $version" --notes-file $notes --repo $repo --verify-tag
-    $ghExit = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    if ($ghExit -ne 0) { Write-Error 'Release creation failed' }
-} finally {
-    $ErrorActionPreference = 'Stop'
-    Remove-Item $notes -Force -ErrorAction SilentlyContinue
-}
+    # cmd isolates gh's stderr (PS 5.1 turns native stderr into terminating errors).
+    cmd /c "gh auth status --hostname github.com --active >nul 2>&1"
+    if ($LASTEXITCODE -ne 0) { Write-Error 'gh refused LIGHTWEAVER_GITHUB_TOKEN' }
 
-Write-Host "Done: release $version published with LightWeaver-$version-setup.exe"
-Write-Host "  $url"
+    # Replace an existing release entry for this tag (keep the tag itself: no --cleanup-tag).
+    cmd /c "gh release view $version --repo $repo >nul 2>&1"
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Deleting existing release entry for $version (the tag is kept)..."
+        # gh writes progress to stderr, which PS 5.1 turns into a terminating NativeCommandError under
+        # 'Stop' whenever the host redirects it (any non-interactive run). Drop to 'Continue' for the
+        # call itself and judge it by its exit code, which is what actually says whether it worked.
+        $ErrorActionPreference = 'Continue'
+        & gh release delete $version --yes --repo $repo
+        $ghExit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($ghExit -ne 0) { Write-Error 'Deleting the existing release entry failed' }
+    }
+
+    Write-Host "Creating release $version with $(Split-Path $setup -Leaf) ($([math]::Round((Get-Item $setup).Length/1MB,1)) MB)..."
+    $notes = Join-Path $env:TEMP "lw-release-notes-$version.md"
+    try {
+        [IO.File]::WriteAllText($notes, $body)
+        # 'Continue' for the same reason as the delete above: gh's upload progress goes to stderr.
+        $ErrorActionPreference = 'Continue'
+        $url = & gh release create $version $setup --title "LightWeaver $version" --notes-file $notes --repo $repo --verify-tag
+        $ghExit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($ghExit -ne 0) { Write-Error 'Release creation failed' }
+    } finally {
+        $ErrorActionPreference = 'Stop'
+        Remove-Item $notes -Force -ErrorAction SilentlyContinue
+    }
+
+    Write-Host "Done: release $version published with LightWeaver-$version-setup.exe"
+    Write-Host "  $url"
+} finally {
+    $env:GH_TOKEN = $savedGhToken
+    $env:GH_PROMPT_DISABLED = $savedGhPrompt
+}

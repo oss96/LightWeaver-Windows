@@ -22,6 +22,12 @@ function Assert-Rejected {
     throw "Expected verifier to reject $ExpectedMessage."
 }
 
+function Invoke-FixtureGit([string]$Repository, [string[]]$Arguments) {
+    $result = & git -C $Repository -c user.name=Fixture -c user.email=fixture@example.invalid @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Git fixture command failed: $($Arguments[0])" }
+    return $result
+}
+
 try {
     & $verify -LibraryPath $library -ManifestPath $manifestPath
     Write-Host 'PASS: accepts the recorded library'
@@ -64,6 +70,42 @@ try {
     [IO.File]::WriteAllText($sentinel, 'existing output')
     Assert-Rejected { & (Join-Path $publishFixture 'publish.ps1') } 'libmpv-2.dll is missing'
     $checks++
+
+    $fixtureNative = Join-Path $publishFixture 'native\win-x64'
+    $fixtureDependencies = Join-Path $publishFixture 'dependencies'
+    $fixtureCore = Join-Path $publishFixture 'shared'
+    $fixtureProject = Join-Path $fixtureCore 'src\LightWeaver.Core\LightWeaver.Core.csproj'
+    New-Item -ItemType Directory -Path $fixtureNative, $fixtureDependencies, (Split-Path $fixtureProject -Parent) -Force | Out-Null
+    Copy-Item -LiteralPath $library -Destination $fixtureNative
+    Copy-Item -LiteralPath $manifestPath -Destination $fixtureDependencies
+    [IO.File]::WriteAllText($fixtureProject, '<Project />')
+    Invoke-FixtureGit $fixtureCore @('init', '-q')
+    Invoke-FixtureGit $fixtureCore @('add', '--', 'src')
+    Invoke-FixtureGit $fixtureCore @('commit', '-qm', 'Pinned fixture')
+    $pin = Invoke-FixtureGit $fixtureCore @('rev-parse', 'HEAD')
+    Invoke-FixtureGit $publishFixture @('init', '-q')
+    [IO.File]::WriteAllText((Join-Path $publishFixture '.gitignore'), "/native/`r`n/dist/`r`n")
+    Invoke-FixtureGit $publishFixture @('add', '--', '.gitignore', 'publish.ps1', 'tools', 'dependencies')
+    Invoke-FixtureGit $publishFixture @('update-index', '--add', '--cacheinfo', "160000,$pin,shared")
+    Invoke-FixtureGit $publishFixture @('commit', '-qm', 'Record fixture pin')
+
+    $stray = Join-Path $publishFixture 'stray.txt'
+    [IO.File]::WriteAllText($stray, 'not committed')
+    Assert-Rejected { & (Join-Path $publishFixture 'publish.ps1') } 'checkout must be clean before publishing'
+    $checks++
+    Remove-Item -LiteralPath $stray
+
+    [IO.File]::WriteAllText($fixtureProject, '<Project Sdk="Microsoft.NET.Sdk" />')
+    Assert-Rejected { & (Join-Path $publishFixture 'publish.ps1') } 'LightWeaver-Core checkout must be clean'
+    $checks++
+    Invoke-FixtureGit $fixtureCore @('commit', '-qam', 'Different fixture commit')
+    $other = Invoke-FixtureGit $fixtureCore @('rev-parse', 'HEAD')
+    Assert-Rejected { & (Join-Path $publishFixture 'publish.ps1') } 'checked-out LightWeaver-Core commit differs from HEAD'
+    $checks++
+    Invoke-FixtureGit $publishFixture @('update-index', '--cacheinfo', "160000,$other,shared")
+    Assert-Rejected { & (Join-Path $publishFixture 'publish.ps1') } 'staged LightWeaver-Core pin differs from HEAD'
+    $checks++
+
     if (-not (Test-Path -LiteralPath $sentinel)) { throw 'Publishing deleted its output before verification.' }
     Write-Host 'PASS: rejected publish preserves existing output'
     $checks++

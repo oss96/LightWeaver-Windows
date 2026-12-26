@@ -34,21 +34,35 @@ its row and skeleton; no empty heading remains.
 The retired WPF playback harness is no longer available. Framework-neutral media-version, saved-selection, Up Next, live-session and SyncPlay contracts
 were retained in `tests/Contracts.Tests`. Current source and model checks live under `tests/*.Tests`; native WinUI acceptance remains a separate guest verification gate.
 
+## Shared Core
+
+`shared/` holds the portable .NET projects and catalog; where it is a submodule, it pins them.
+`LightWeaver.Windows` supplies DPAPI and GPU diagnostics at app startup. It extends
+the shared settings model with Windows-only fields and retains the existing Windows
+settings migrations. The mpv D3D11 host, Windows system media controls, updater
+and presentation state live in Windows.
+
+Sign-in returns a failure code and optional arguments. Windows maps them to the
+catalog using `LoginMessages`. Windows also resolves skip button labels from the
+segment kind. Some existing shared media, browse and download projections still
+format labels or errors in Core. Their callers and persisted download messages
+need a coordinated migration before those APIs can return only codes and data.
+
 ## Localization
 
-`localization/catalog.json` maps stable keys to English `text`, a translator `context`, and
+`shared/localization/catalog.json` maps stable keys to English `text`, a translator `context`, and
 `sources`. Reuse a key when its English wording changes. Context distinguishes identical text
 used for different purposes. Sources identify the UI call sites, not protocol or log strings.
 
-`localization/locales/<culture>.json` contains `language`, `strings`, and `sourceHashes`.
+`shared/localization/locales/<culture>.json` contains `language`, `strings`, and `sourceHashes`.
 Each translated key carries the SHA-256 hash of its English source. The editor writes the
 current hash after validating the translation. A changed source makes older translations stale.
 Blank cells remove the translation and restore English fallback.
 The German `de` and Arabic `ar` packs each translate all current keys with matching source
 hashes and preserved format placeholders. German keyboard names include `Pos1` and `Entf`.
 
-The shared `src/LightWeaver.Localization` project owns the file schema and placeholder rules.
-`LightWeaver.Core` embeds the catalog and locale files. `Localization.L` selects a saved UI culture
+The shared `LightWeaver.Localization` project owns the file schema and placeholder rules.
+It embeds the catalog and locale files. `Localization.L` selects a saved UI culture
 at startup, tries its locale and parent locales, then falls back to English per string.
 Malformed packs are ignored. `L.Text(key)` returns plain text; `L.Format(key, args)` formats
 using the selected UI culture; `{loc:Text Key=Key}` supplies XAML text. Machine parsing keeps
@@ -105,7 +119,7 @@ Back, Forward and the see-all chevron use it; media transport glyphs do not.
 animation). On entering it drops `WS_THICKFRAME` and `WS_MAXIMIZE`, sets the window to the monitor's
 `rcMonitor` (not `rcWork`), turns the whole rect into client area through a `WM_NCCALCSIZE` subclass,
 hides the caption buttons window and marks the window with `ITaskbarList2::MarkFullscreenWindow`.
-`FullscreenStyle.Covers` (LightWeaver.Core) is what `Reassert` checks: no sizing border, neither
+`FullscreenStyle.Covers` (LightWeaver.Windows) is what `Reassert` checks: no sizing border, neither
 maximized nor minimized, exactly the monitor rect.
 
 The caption, system menu and minimize and maximize boxes stay set in full screen. Without
@@ -193,7 +207,7 @@ is undone too; the reassertion ignores the style change it makes itself.
 
 ## v2 Home layout and the Downloads row
 
-`home-layout.json` (`LightWeaver.Core/Settings/HomeLayoutStore.cs`) keeps the existing persisted
+`home-layout.json` (`LightWeaver.Windows/Settings/HomeLayoutStore.cs`) keeps the existing persisted
 row ids and per-profile format. The retired WPF `Libraries` slot remains compatible with older
 settings but is hidden by WinUI. `Save` preserves supplied known ids; Reset writes `Defaults()`.
 
@@ -803,7 +817,7 @@ claimed for the source-only development gates.
 
 ## v2 updater
 
-`UpdateService` lives in `LightWeaver.Core` and runs through one static owner,
+`UpdateService` lives in `LightWeaver.Windows` and runs through one static owner,
 `Services.Updater`. `App.OnLaunched` starts it right after the window is activated and does not wait
 for the session restore, so an offline media server never delays it. The service is created on the
 thread pool: its constructor clears stale setups and parts from `%LOCALAPPDATA%\LightWeaver\updates`
@@ -816,7 +830,7 @@ The policy is read live: Settings passes a change on through `OnPolicyChanged`, 
 automatic download when switching to notify-only and resumes a found one when switching back. What
 Settings › Updates shows and offers for a status and policy is `UpdatePane.For`, and when a toast
 tells about an update is `UpdateNotices` (once per version: found under notify-only or without an
-installer, and ready to install), both in `LightWeaver.Core/Updates` and tested in
+installer, and ready to install), both in `LightWeaver.Windows/Updates` and tested in
 `tests/Updates.Tests`. Each notice carries the `UpdatePane` action and localized label, so its button
 downloads/installs directly instead of navigating to Settings. Before invoking it, the window checks
 that the version, actionable phase and policy still match; a stale toast cannot install a replacement
@@ -987,7 +1001,7 @@ was never cleaned up.
 
 ## Translation editor
 
-`tools/TranslationEditor` is an ASP.NET Core app bound to IPv4 loopback on port 5386. Its static
+`shared/tools/TranslationEditor` is an ASP.NET Core app bound to IPv4 loopback on port 5386. Its static
 UI loads the catalog and language columns, supports URL filters, and saves patches for edited
 cells. Translation files stay in the checkout and are included in subsequent app builds.
 The editor interface uses the same catalog and reviewed English/German/Arabic packs. `ui=ar`
@@ -1009,7 +1023,7 @@ Writes also require JSON and the editor's custom header, with same-origin checks
 present. Language codes are validated against .NET cultures. Saves validate the file revision,
 source hashes and composite placeholders before replacing a language file atomically. On a
 conflict, the browser retains drafts for review. The changed filter compares the current catalog
-and translations with a validated Git commit. Git output is decoded as UTF-8, including when
+and translations with a validated commit from the Core repository. Git output is decoded as UTF-8, including when
 the editor runs without a console, so Unicode translations remain outside the changed filter
 unless their content changed. `working-tree` means HEAD; use a full base commit
 for a handoff link that remains useful after committing.
@@ -1017,7 +1031,7 @@ Reload, saving and language creation lock conflicting editor actions until their
 
 ## Maintainer end-to-end orchestration
 
-The companion verify skill's `v2-tests/run-all.ps1` builds the WinUI Debug app once with
+The maintainer's UI end-to-end runner builds the WinUI Debug app once with
 `-warnaserror`, then passes `-SkipBuild` to nine isolated PowerShell entry points. Four groups
 share a signed-in app session: Home/Library, Detail/Player, Search/Advanced Search and
 Settings/Layout. Login, migration, downloads, playlists and SyncPlay retain separate processes
@@ -1030,11 +1044,10 @@ checks run within the scenarios that already visit those pages; the preferences 
 the minimum window and Arabic mirroring. The discovery group also verifies command-line
 Advanced Search startup before returning Home for Search's initially empty history checks.
 
-The companion's `verify/tools/check-v2-orchestration.ps1` checks parsing, shared-session recovery,
-cleanup, environment restoration and the full runner's build/failure behavior with synthetic
-child scripts. It launches no app and uses no UI Automation or credentials. Real UI suites run
-on the Hyper-V guests before a release through the release workflow, or as an explicitly
-requested one-off run through the VM queue.
+A self-check of the runner covers parsing, shared-session recovery, cleanup, environment
+restoration and the full runner's build/failure behavior with synthetic child scripts. It
+launches no app and uses no UI Automation or credentials. Real UI suites run on dedicated test
+machines before a release, or as an explicitly requested one-off run.
 
 ## Release packaging (2.0)
 
@@ -1043,15 +1056,14 @@ requested one-off run through the VM queue.
 1.x exe name, so taskbar pins, GPU driver profiles, the process name and the installer's exe carry
 over. The WinUI project is the only application project and the only publish target.
 
-- **One version.** `Directory.Build.props` holds it for every project. The scripts read it there;
-  the update check (`GitHubUpdateClient.CurrentVersion`) and the Jellyfin client version read
-  `LightWeaver.Core`'s assembly version, and the log reads the exe's. `tests/Updates.Tests`
-  compares the update client's version with the file.
+- **Version.** Windows `Directory.Build.props` supplies the app and installer version.
+  The updater and Jellyfin client identity use the Windows assembly version. Core libraries
+  have a separate version. `tests/Updates.Tests` compares the updater version with the file.
 - **Publish.** `EnableMsixTooling` is on so that `dotnet publish` copies `LightWeaver.pri`; without
   it the publish folder has no PRI and the app cannot load `App.xaml`. Release builds embed the
   compiled XAML (`.xbf`) in that PRI, so the publish folder holds no loose `.xbf` files.
 - **Signing.** `publish.ps1` signs `LightWeaver.exe`, `LightWeaver.dll`, `LightWeaver.Core.dll`
-  and `LightWeaver.Localization.dll`. The exe's signature is the updater's trust anchor
+  `LightWeaver.Localization.dll` and `LightWeaver.Windows.dll`. The exe's signature is the updater's trust anchor
   (`UpdatePackageVerifier`).
 - **Installer.** `MinVersion=10.0.19041` (Windows 10 2004, the app's `TargetPlatformMinVersion`).
   AppId, install folder, `[InstallDelete] {app}\*` and `CloseApplications` are unchanged from 1.x,
@@ -1065,15 +1077,26 @@ over. The WinUI project is the only application project and the only publish tar
 ## Verification
 
 ```powershell
-dotnet build LightWeaver.slnx -warnaserror
-dotnet run --project tests/Contracts.Tests
-dotnet run --project tests/FastUi.Tests -- .
-dotnet run --project tests/LocalizationAudit
-dotnet run --project tests/LocalizationRuntime
-dotnet run --project tests/TranslationEditor.Tests
+git submodule update --init   # only where shared is a submodule
+dotnet build -warnaserror
+foreach ($project in (Get-ChildItem tests -Filter *.csproj -Recurse)) {
+    dotnet run --project $project.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Failed: $project" }
+}
+.\tests\Verify-LibMpv.Tests.ps1
+
+Push-Location shared
+try {
+    dotnet build -warnaserror
+    if ($LASTEXITCODE -ne 0) { throw "Core build failed" }
+    foreach ($project in (Get-ChildItem tests -Filter *.csproj -Recurse)) {
+        dotnet run --project $project.FullName --no-build
+        if ($LASTEXITCODE -ne 0) { throw "Failed: $project" }
+    }
+} finally { Pop-Location }
 ```
 
-Run the model and service checks under `tests/*.Tests` before merging. The WPF-only
+The WPF-only
 PlaybackHarness and its UI fixtures have been removed; use the current WinUI guest suites for
 native UI acceptance.
 
@@ -1081,14 +1104,14 @@ The runtime checks compile the production resolver with synthetic embedded packs
 opening a window. They cover parent-locale selection, culture-specific formatting, unchanged
 machine parsing culture, missing/stale/invalid translations and malformed packs. Editor checks
 use temporary repositories and language files, not the user's app data.
-The source audit checks catalog references, format argument counts, source paths, invariant
-call sites and common UI-literal locations. It supplements code review rather than replacing it.
+The source audit checks catalog references, format argument counts, invariant
+call sites and common UI-literal locations. Core separately checks locale coverage and placeholder consistency. It supplements code review rather than replacing it.
 
-Windows UI checks run on the Hyper-V guest through the `forgejo-vm` MCP route `lw-localization`.
+Windows UI checks run on a dedicated test machine in the maintainer's localization UI suite.
 The localization fixture uses synthetic language content and isolated app data; it requires
 no Jellyfin login. Browser verification uses the T3 collaborative preview against the local
 editor. Builds and automated checks are separate from the user's normal Debug acceptance.
-The guest route requires localization-specific assertions, including fresh English and German
+That suite requires localization-specific assertions, including fresh English and German
 processes, restart persistence, repeated live English/German/Arabic changes, unchanged view and
 player generations, preservation of invalid input, cached template/track labels, and separate
 search categories with identical translated headings.

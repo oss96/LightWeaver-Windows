@@ -21,7 +21,7 @@ internal sealed class PlaybackController : IDisposable
     private readonly IAppShell _shell;
     private readonly VideoSurface _surface;
     private readonly Func<nint> _window;
-    private readonly AppSettings _settings;
+    private readonly WindowsAppSettings _settings;
     private LiveSettings? _applied;
     private MpvPlayer? _player;
     private PlaybackReporter? _reporter;
@@ -893,7 +893,7 @@ internal sealed class PlaybackController : IDisposable
     private void OnSubtitleChosen(SubtitleSelectionRequest request)
     {
         if (_player is not { } player || request.Generation != _generation || request.Generation != player.LoadGeneration) return;
-        _carriedSubtitle = SubtitleCarryOver.From(request);
+        _carriedSubtitle = SubtitleSelection.From(request);
         _subtitleIntent = request;
         _subtitleChoiceTimestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         _subtitlePickedHere = true;
@@ -919,7 +919,7 @@ internal sealed class PlaybackController : IDisposable
         if (_subtitleIntent is { } intent && intent.Generation == generation)
         {
             if (intent.Off) player.SelectSubtitleTrack(null);
-            else if (SubtitleCarryOver.MatchExact(intent, generation, subtitles) is { Selected: false } exact) player.SelectSubtitleTrack(exact.Id);
+            else if (SubtitleSelection.MatchExact(intent, generation, subtitles) is { Selected: false } exact) player.SelectSubtitleTrack(exact.Id);
             return;
         }
         if (carried.Off)

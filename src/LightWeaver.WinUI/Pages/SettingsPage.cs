@@ -28,7 +28,7 @@ namespace LightWeaver.WinUI.Pages;
 public sealed partial class SettingsPage : Grid, INavPage
 {
     private readonly IAppShell _shell;
-    private readonly AppSettings _settings = App.Settings;
+    private readonly WindowsAppSettings _settings = App.Settings;
     private readonly ListView _sections = new() { SelectionMode = ListViewSelectionMode.Single };
     private readonly TextBox _search = new();
     private readonly TextBlock _title = new() { FontSize = 28, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
@@ -613,8 +613,8 @@ public sealed partial class SettingsPage : Grid, INavPage
         var peakBox = new NumberBox
         {
             Value = _settings.RtxHdrMaxLumaNits,
-            Minimum = AppSettings.MinRtxHdrMaxLumaNits,
-            Maximum = AppSettings.MaxRtxHdrMaxLumaNits,
+            Minimum = WindowsAppSettings.MinRtxHdrMaxLumaNits,
+            Maximum = WindowsAppSettings.MaxRtxHdrMaxLumaNits,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
             SmallChange = 50,
             MinWidth = 120,
@@ -990,7 +990,7 @@ public sealed partial class SettingsPage : Grid, INavPage
         AutomationProperties.SetAutomationId(status, "SettingsUpdateStatus");
         var done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
         var rest = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
-        var track = new Grid { Width = 160, Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Background = Ui.Resource<Brush>("LwTrackBrush") };
+        var track = new Grid { Width = 160, Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Background = Ui.Resource<Brush>("LwProgressTrackBrush") };
         track.ColumnDefinitions.Add(done);
         track.ColumnDefinitions.Add(rest);
         track.Children.Add(new Border { Background = Ui.Resource<Brush>("LwAccentFgBrush") });

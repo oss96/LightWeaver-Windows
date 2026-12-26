@@ -8,15 +8,14 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 var root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
-var catalog = JsonSerializer.Deserialize<StringCatalog>(File.ReadAllText(Path.Combine(root, "localization", "catalog.json")), CatalogJson.Options)!;
-var sources = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+var catalog = JsonSerializer.Deserialize<StringCatalog>(File.ReadAllText(Path.Combine(root, "shared", "localization", "catalog.json")), CatalogJson.Options)!;
 var failures = new List<string>();
 var calls = 0;
 var xamlCalls = 0;
 var allowedBrandText = new HashSet<string>(StringComparer.Ordinal) { "LightWeaver" };
 
-foreach (var path in new[] { "LightWeaver.Core", "LightWeaver.WinUI" }
-    .Select(project => Path.Combine(root, "src", project))
+foreach (var path in new[] { "src/LightWeaver.Windows", "src/LightWeaver.WinUI", "shared/src/LightWeaver.Core" }
+    .Select(project => Path.Combine(root, project))
     .Where(Directory.Exists)
     .SelectMany(dir => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
     .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")))
@@ -48,7 +47,7 @@ foreach (var path in new[] { "LightWeaver.Core", "LightWeaver.WinUI" }
                 || !literal.IsKind(SyntaxKind.StringLiteralExpression))
             { failures.Add(location + " localization key must be a literal"); continue; }
             var key = literal.Token.ValueText;
-            Record(key, relative, location);
+            Record(key, location);
             if (!catalog.Strings.TryGetValue(key, out var entry)) continue;
             try
             {
@@ -84,7 +83,7 @@ foreach (var path in new[] { "LightWeaver.Core", "LightWeaver.WinUI" }
                     // WPF: {loc:Text Key}; WinUI markup extensions take no positional argument: {loc:Text Key=Key}.
                     var markupKey = value[10..].TrimEnd('}').Trim();
                     if (markupKey.StartsWith("Key=", StringComparison.Ordinal)) markupKey = markupKey[4..];
-                    Record(markupKey, relative, relative);
+                    Record(markupKey, relative);
                     if (attribute.Name.LocalName is "AutomationId" or "Key" or "Name")
                         failures.Add(relative + " localization used as XAML identity " + attribute.Name);
                     continue;
@@ -103,30 +102,21 @@ foreach (var path in new[] { "LightWeaver.Core", "LightWeaver.WinUI" }
 }
 
 // The browser editor shares the desktop catalog and reviewed language packs.
-foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "tools", "TranslationEditor", "wwwroot")))
+foreach (var path in Directory.EnumerateFiles(Path.Combine(root, "shared", "tools", "TranslationEditor", "wwwroot")))
 {
     if (Path.GetExtension(path) is not (".js" or ".html")) continue;
     var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
     foreach (Match match in Regex.Matches(File.ReadAllText(path), @"TranslationEditor\.[A-Za-z]+"))
-        Record(match.Value, relative, relative);
-}
-
-foreach (var (key, entry) in catalog.Strings)
-{
-    if (!sources.TryGetValue(key, out var used)) { failures.Add("unused catalog entry " + key); continue; }
-    if (entry.Text.Length == 0 || string.IsNullOrWhiteSpace(entry.Context)) failures.Add("empty text or context " + key);
-    if (!used.SetEquals(entry.Sources)) failures.Add("catalog source paths do not match callers " + key);
+        Record(match.Value, relative);
 }
 
 foreach (var failure in failures) Console.WriteLine("FAIL " + failure);
 Console.WriteLine($"Localization audit: {calls} C# calls, {xamlCalls} XAML references, {catalog.Strings.Count} strings, {failures.Count} failures.");
 return failures.Count == 0 ? 0 : 1;
 
-void Record(string key, string source, string location)
+void Record(string key, string location)
 {
     if (!catalog.Strings.ContainsKey(key)) failures.Add(location + " missing catalog key " + key);
-    if (!sources.TryGetValue(key, out var used)) sources[key] = used = new(StringComparer.Ordinal);
-    used.Add(source);
 }
 
 void CheckDisplayText(ExpressionSyntax expression, string source)

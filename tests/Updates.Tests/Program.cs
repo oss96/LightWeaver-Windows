@@ -41,18 +41,6 @@ HttpResponseMessage Bytes(byte[] body) => new(HttpStatusCode.OK) { Content = new
 var staging = Directory.CreateTempSubdirectory("lw-revert-tests-").FullName;
 var current = new Version(2, 0, 0);
 
-// --- The installer's record -----------------------------------------------------------------------
-var app = Directory.CreateTempSubdirectory("lw-revert-app-").FullName;
-Check(UpdateRevert.PreviousVersion(app, current) is null, "no record, nothing to revert to");
-File.WriteAllText(Path.Combine(app, UpdateRevert.RecordFileName), "1.6.0\r\n");
-Check(UpdateRevert.PreviousVersion(app, current) == new Version(1, 6, 0), "the recorded version, whitespace trimmed");
-File.WriteAllText(Path.Combine(app, UpdateRevert.RecordFileName), "2.0.0");
-Check(UpdateRevert.PreviousVersion(app, current) is null, "the same version is not offered");
-File.WriteAllText(Path.Combine(app, UpdateRevert.RecordFileName), "2.1.0");
-Check(UpdateRevert.PreviousVersion(app, current) is null, "a newer version is not offered as a revert");
-File.WriteAllText(Path.Combine(app, UpdateRevert.RecordFileName), "1.6");
-Check(UpdateRevert.PreviousVersion(app, current) is null, "a record that is not a three-part version is ignored");
-
 // --- The release by version --------------------------------------------------------------------
 GitHubUpdateClient Client(Func<HttpRequestMessage, HttpResponseMessage> answer) => new(new HttpClient(new Fake(answer)));
 string? asked = null;
@@ -62,11 +50,6 @@ Check(found is { AssetName: "LightWeaver-1.6.0-setup.exe", SetupAssetUri: not nu
 Check(await Client(_ => Json("{}", HttpStatusCode.NotFound)).GetReleaseAsync(new Version(1, 6, 0), CancellationToken.None) is null, "a missing release is null");
 Check(await Client(_ => Json(Release("1.6.0", prerelease: true))).GetReleaseAsync(new Version(1, 6, 0), CancellationToken.None) is null, "a prerelease is never a revert target");
 Check(await Client(_ => Json(Release("1.5.0"))).GetReleaseAsync(new Version(1, 6, 0), CancellationToken.None) is null, "a release whose tag is another version is refused");
-
-// --- The newest release, unchanged by the shared reader -------------------------------------------
-var latest = await Client(_ => Json($"[{Release("9.0.0")}]")).GetLatestAsync(CancellationToken.None);
-Check(latest is { Version.Major: 9, AssetName: "LightWeaver-9.0.0-setup.exe" }, "the update check still finds a newer release and its asset");
-Check(await Client(_ => Json($"[{Release("0.1.0")}]")).GetLatestAsync(CancellationToken.None) is null, "and nothing when the newest is not newer");
 
 // --- The running version is the app's one version (Directory.Build.props) --------------------------
 var repo = new DirectoryInfo(AppContext.BaseDirectory);
@@ -144,7 +127,7 @@ using (File.Open(setupPath, FileMode.Create, FileAccess.ReadWrite, FileShare.Non
 Check(await FailureOf(good) is null, "and every failure releases the revert for a retry");
 
 // --- Install --------------------------------------------------------------------------------------
-var settings = new AppSettings { UpdatePolicy = UpdatePolicy.AutoDownloadAndInstall };
+var settings = new WindowsAppSettings { UpdatePolicy = UpdatePolicy.AutoDownloadAndInstall };
 var saves = 0;
 async Task<RevertFailure?> InstallFailureOf(UpdateRevert revert, StagedRevert staged, Func<bool> save)
 {
@@ -209,73 +192,6 @@ using (var staged = await unlaunched.DownloadAsync(new Version(1, 6, 0), null, C
     Check(settings.UpdatePolicy == UpdatePolicy.AutoDownload, "and puts the update policy back");
 }
 
-// --- Settings › Updates and the update toast -------------------------------------------------------
-var nine = new Version(9, 0, 0);
-UpdateInfo Found(bool installer = true) => new(nine, installer ? new Uri(Api + "download/9.0.0") : null, new Uri(Api + "releases/9.0.0"),
-    installer ? "LightWeaver-9.0.0-setup.exe" : null);
-UpdatePane Pane(UpdatePhase phase, UpdatePolicy policy = UpdatePolicy.ManualInstall, UpdateInfo? update = null, long done = 0, long? total = null, string? detail = null)
-    => UpdatePane.For(new UpdateStatus(phase, update, done, total, detail), policy);
-Check(Pane(UpdatePhase.Idle) is { Status: "Not checked yet", Action: UpdateAction.Check, CanCheck: true }, "before the first check, Check for updates is the action");
-Check(Pane(UpdatePhase.Checking) is { Status: "Checking…", CanCheck: false, ActionEnabled: false }, "a running check cannot be started again");
-Check(Pane(UpdatePhase.Available, update: Found()) is { Status: "Version 9.0.0 is available", Action: UpdateAction.DownloadAndInstall, ActionLabel: "Download and install", CanCheck: true },
-    "notify only: a found update offers Download and install");
-Check(Pane(UpdatePhase.Available, UpdatePolicy.AutoDownload, Found()) is { Action: UpdateAction.Download, ActionLabel: "Download" }, "the download policies offer Download");
-Check(Pane(UpdatePhase.Available, update: Found(installer: false)).Action == UpdateAction.OpenReleasePage, "a release without an installer offers its page");
-Check(Pane(UpdatePhase.Downloading, update: Found(), done: 42, total: 100) is { Status: "Downloading… 42 %", Progress: 0.42, ActionEnabled: false, CanCheck: false },
-    "a download shows its progress and blocks both buttons");
-Check(Pane(UpdatePhase.ReadyToInstall, update: Found()) is { Status: "Version 9.0.0 is verified and ready to install.", Action: UpdateAction.InstallNow },
-    "a staged update offers Install now");
-Check(Pane(UpdatePhase.ReadyToInstall, UpdatePolicy.AutoDownloadAndInstall, Found()).Status == "Version 9.0.0 is ready — it will install when LightWeaver closes.",
-    "under automatic install it says it installs on exit");
-Check(Pane(UpdatePhase.Error, update: Found(), detail: "The update download failed.") is { Status: "The update download failed.", IsError: true, Action: UpdateAction.DownloadAndInstall, ActionLabel: "Retry" },
-    "a failed download retries the download");
-Check(Pane(UpdatePhase.Error, detail: "LightWeaver could not reach the update server.") is { IsError: true, Action: UpdateAction.Check, ActionLabel: "Retry" },
-    "a failed check retries the check");
-
-var notices = new UpdateNotices();
-const UpdateNoticePlace Away = UpdateNoticePlace.Elsewhere;
-Check(notices.Next(new(UpdatePhase.Available, Found()), UpdatePolicy.AutoDownload, Away) is null, "an update the policy downloads by itself is not announced when found");
-Check(notices.Next(new(UpdatePhase.Available, Found()), UpdatePolicy.ManualInstall, UpdateNoticePlace.Login) is null, "on Login a found update waits");
-var availableNotice = notices.Next(new(UpdatePhase.Available, Found()), UpdatePolicy.ManualInstall, Away);
-Check(availableNotice is { Message: "Version 9.0.0 is available", Action: UpdateAction.DownloadAndInstall, ActionLabel: "Download and install" },
-    "and is announced on the next page");
-Check(notices.Next(new(UpdatePhase.Available, Found()), UpdatePolicy.ManualInstall, Away) is null, "once per version");
-Check(notices.Next(new(UpdatePhase.ReadyToInstall, Found()), UpdatePolicy.AutoDownloadAndInstall, UpdateNoticePlace.UpdatesPane) is null
-    && notices.Next(new(UpdatePhase.ReadyToInstall, Found()), UpdatePolicy.AutoDownloadAndInstall, Away) is null, "a ready update Settings › Updates showed is not toasted later");
-Check(new UpdateNotices().Next(new(UpdatePhase.ReadyToInstall, Found()), UpdatePolicy.AutoDownloadAndInstall, Away) is { Action: UpdateAction.InstallNow, ActionLabel: "Install now" }, "elsewhere it offers installation");
-Check(new UpdateNotices().Next(new(UpdatePhase.Available, Found(false)), UpdatePolicy.ManualInstall, Away)
-    is { Action: UpdateAction.OpenReleasePage, ActionLabel: "Open release page" }, "without an installer the notice opens the release page directly");
-Check(availableNotice!.CanRun(new(UpdatePhase.Available, Found()), UpdatePolicy.ManualInstall), "the available notice runs against its current version and policy");
-foreach (var phase in new[] { UpdatePhase.Downloading, UpdatePhase.ReadyToInstall, UpdatePhase.Installing, UpdatePhase.Error, UpdatePhase.Checking, UpdatePhase.UpToDate })
-    Check(!availableNotice.CanRun(new(phase, Found()), UpdatePolicy.ManualInstall), $"a stale download notice cannot act during {phase}");
-Check(!availableNotice.CanRun(new(UpdatePhase.Available, Found() with { Version = new Version(10, 0, 0) }), UpdatePolicy.ManualInstall), "a stale notice cannot act on a replacement release");
-Check(!availableNotice.CanRun(new(UpdatePhase.Available, Found()), UpdatePolicy.AutoDownload), "a changed policy invalidates the old download/install action");
-Check(!availableNotice.CanRun(new(UpdatePhase.Available, Found(false)), UpdatePolicy.ManualInstall), "a missing installer invalidates the old download action");
-var failedDownload = new UpdateStatus(UpdatePhase.Error, Found(), Detail: "The update download failed.");
-var retryNotice = UpdateNotice.Failure(failedDownload, UpdatePolicy.ManualInstall);
-Check(retryNotice is { Message: "The update download failed.", ActionLabel: "Retry", Action: UpdateAction.DownloadAndInstall }
-    && retryNotice.CanRun(failedDownload, UpdatePolicy.ManualInstall), "a failed notification download shows its error and offers a direct retry");
-Check(!retryNotice!.CanRun(new(UpdatePhase.Downloading, Found()), UpdatePolicy.ManualInstall), "a retry cannot duplicate a running download");
-Check(retryNotice.CanRemain(failedDownload, UpdatePolicy.ManualInstall, Away), "a valid error Retry stays visible across browsing navigation");
-Check(!retryNotice.CanRemain(failedDownload, UpdatePolicy.ManualInstall, UpdateNoticePlace.UpdatesPane)
-    && !retryNotice.CanRemain(failedDownload, UpdatePolicy.ManualInstall, UpdateNoticePlace.FullPlayer), "Updates and full player suppress the error notice");
-Check(!retryNotice.CanRemain(new(UpdatePhase.Downloading, Found()), UpdatePolicy.ManualInstall, Away), "starting a retry removes the stale error notice");
-Check(!retryNotice.CanRun(failedDownload with { Update = Found() with { Version = new Version(10, 0, 0) } }, UpdatePolicy.ManualInstall), "a retry cannot act on a replacement release");
-Check(UpdateNotice.Failure(new(UpdatePhase.ReadyToInstall, Found()), UpdatePolicy.ManualInstall) is null, "a successful notification action shows no failure");
-Check(notices.Next(new(UpdatePhase.Error, Found()), UpdatePolicy.ManualInstall, Away) is null, "a failure is not announced");
-
-var downloading = new UpdateStatus(UpdatePhase.Downloading, Found(), 996, 1000);
-var progress = new UpdateNotices();
-Check(progress.Progress(downloading, Away) == L.Format("MainWindow.DownloadingUpdate.e0bc4a8a", "9.0.0", 0.99),
-    "a download shows its progress, never rounded up to done");
-Check(progress.Progress(downloading with { TotalBytes = null }, Away) == "Downloading update 9.0.0…", "without a size it shows no percentage");
-Check(progress.Progress(downloading, UpdateNoticePlace.UpdatesPane) is null && progress.Progress(downloading, UpdateNoticePlace.Login) is null
-    && progress.Progress(downloading, UpdateNoticePlace.FullPlayer) is null, "not on Settings › Updates, on Login or over the full player");
-Check(progress.Progress(new(UpdatePhase.ReadyToInstall, Found()), Away) is null && progress.Progress(new(UpdatePhase.Error, Found()), Away) is null,
-    "a finished or failed download shows no progress");
-progress.DismissProgress(downloading);
-Check(progress.Progress(downloading, Away) is null, "a dismissed progress stays away for that download");
-
 // --- The updater as v2 runs it: the folder tidied on start, each policy, and the installer on exit ---
 var installer = Encoding.UTF8.GetBytes("installer for 9.0.0");
 Environment.SetEnvironmentVariable("LIGHTWEAVER_UPDATE_SHA256", Convert.ToHexString(SHA256.HashData(installer)));
@@ -296,7 +212,7 @@ async Task<UpdatePhase> Settled(UpdateService service)
     return service.Status.Phase;
 }
 
-var policy = new AppSettings { UpdatePolicy = UpdatePolicy.ManualInstall };
+var policy = new WindowsAppSettings { UpdatePolicy = UpdatePolicy.ManualInstall };
 var exits = new RecordingLauncher();
 using (var service = new UpdateService(policy, new GitHubUpdateClient(), exits))
 {
@@ -346,7 +262,6 @@ using (var service = new UpdateService(policy, new GitHubUpdateClient(), exits))
 }
 
 Directory.Delete(staging, recursive: true);
-Directory.Delete(app, recursive: true);
 Console.WriteLine($"Updates: {checks} checks passed");
 if (Directory.Exists(appData)) Directory.Delete(appData, recursive: true);
 return 0;

@@ -33,5 +33,14 @@ $setup = Join-Path $root "dist\LightWeaver-$version-setup.exe"
 # carries is signed. The app binaries inside were already signed by publish.ps1 above.
 & (Join-Path $root 'sign.ps1') -Path $setup
 
+# Records which commit the signed installer was built from, for release.ps1 to check.
+$sourceRecord = Join-Path $root "dist\LightWeaver-$version-source.txt"
+$setupRecord = "$setup.source.txt"
+Remove-Item -LiteralPath $setupRecord -Force -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $sourceRecord) {
+    $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+    Set-Content -LiteralPath $setupRecord -Value (Get-Content -LiteralPath $sourceRecord), "sha256 $setupHash" -Encoding ascii
+}
+
 Write-Host "Done: $setup"
 Get-Item $setup | Select-Object Name, @{n='SizeMB';e={[math]::Round($_.Length/1MB,1)}}

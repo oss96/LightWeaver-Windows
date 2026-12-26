@@ -11,12 +11,20 @@ public partial class App : Application
 {
     private MainWindow? _window;
 
+    static App()
+    {
+        WindowsPlatform.Configure();
+        Model = new AppViewModel();
+        Settings = SettingsStore.Load<WindowsAppSettings>();
+    }
+
     public App()
     {
         // Same order as the WPF app: logging, then the saved UI language before any text is created.
         AppLog.StartSession();
         AppLog.Verbose = Settings.VerboseLogging;
         L.Initialize(Settings.UiLanguage);
+        L.ReportLoadProblems(problem => AppLog.Error("localization", problem));
         Imaging.ImageDiskCache.MaxCacheBytes = Math.Max(50, Settings.ImageCacheMaxMb) * 1024L * 1024;
         Imaging.MetadataCache.ScheduleEviction(TimeSpan.FromDays(30));
         InitializeComponent();
@@ -40,10 +48,10 @@ public partial class App : Application
         };
     }
 
-    public static AppViewModel Model { get; } = new();
+    public static AppViewModel Model { get; }
 
     /// <summary>The one settings instance every page and the player read; Settings writes it.</summary>
-    public static AppSettings Settings { get; } = SettingsStore.Load();
+    public static WindowsAppSettings Settings { get; }
 
     /// <summary>A setting changed and was saved; the player applies it to what is playing.</summary>
     public static event EventHandler? SettingsChanged;

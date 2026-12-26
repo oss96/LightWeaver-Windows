@@ -482,7 +482,7 @@ Newest first.
     date, Version X is available, Downloading… N %, ready to install (or, under automatic install,
     ready to install when LightWeaver closes), Starting the installer…, or the failure in
     `LwErrorBrush`. A download adds the Downloads row's track before the percentage (4 px,
-    `LwTrackBrush`, fill `LwAccentFgBrush`, 160 wide).
+    `LwProgressTrackBrush`, fill `LwAccentFgBrush`, 160 wide).
   - The foot keeps one accent button: the action the state offers (Download and install, Download,
     Install now, Open release page, Retry), with Check for updates beside it as a plain button; when
     checking is all there is to do, Check for updates is the accent button, as drawn.
@@ -849,7 +849,7 @@ Newest first.
   larger art; set `LwCardTextShare` to 1 to scale text with the cards. On the detail page the
   taller rows leave less height for the preview, so a 16:9 preview gets smaller and the info panel
   wider.
-- Proposal: `docs/design-proposals/2026-10-21-home-and-detail-density.html` in the maintainer's private companion repository;
+- Proposal: `2026-10-21-home-and-detail-density.html`, kept by the maintainer;
   it is built from screenshots of a personal library, so it is not published here.
 - Chosen option: Home B, "Cards grow with the window", as an experiment for the owner to judge.
   Unlike the proposal, which kept text and gaps fixed, captions, headings and gaps scale too, and
@@ -882,7 +882,7 @@ Newest first.
 - Why: the owner's recordings showed a card play as an instant cut, the previous file's last frame
   for 0.7 s, five black frames and a size jump; and leaving full screen doubled the picture under
   Windows' restore animation, drew the window on the second monitor and jumped twice at the end.
-- Proposal: `docs/design-proposals/2026-10-20-player-transitions.html` in the maintainer's private companion repository;
+- Proposal: `2026-10-20-player-transitions.html`, kept by the maintainer;
   it is built from screenshots of a personal library, so it is not published here.
 - Chosen option: the single suggestion, applied at once (motion within the system: the existing
   180 ms grow and the toast's 120 ms fade).

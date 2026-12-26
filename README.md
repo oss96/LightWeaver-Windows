@@ -305,16 +305,17 @@ episode cards after the server accepts the change. Failed changes restore the pr
   detail page. The Downloads page lists Downloading (play, pause, resume, cancel), Queued (drag to
   reorder, remove), Failed (retry) and Downloaded (play, delete with Undo), with the quality for
   new downloads (original or a 4K/1080p/720p/480p cap, or ask each time), a storage meter and Pause
-  all. The bar's Downloads badge counts running and queued items; downloaded cards are marked
-  available offline, and lose the mark when the download is deleted. Offline, the page explains
-  that downloaded titles still play. Downloads made by 1.x stay listed and playable. A title still
+  all. A capped download is converted while it downloads, so its progress and total are estimates.
+  The bar's Downloads badge counts running and queued items; downloaded cards are marked available
+  offline, and lose the mark when the download is deleted. Offline, the page explains that
+  downloaded titles still play. Downloads made by 1.x stay listed and playable. A title still
   downloading plays from the bytes already on disk once enough of it has arrived, instead of
-  fetching the same file again over the network; its row's Play starts from the beginning once the
-  8 MB startup buffer is on disk. Where those bytes cannot play, for example a file whose index is
-  at its end, or when they run out, playback goes on from the server at the same position while
-  the download keeps running, as in 1.x. Its timeline shows the title's full length with the
-  downloaded part marked, as the buffered part is when streaming; seeking past that part says the
-  video is still downloading instead of waiting for it.
+  fetching the same file again over the network; its row's Play starts from the beginning once the 8
+  MB startup buffer is on disk. Where those bytes cannot play, for example a file whose index is at
+  its end, or when they run out, playback goes on from the server at the same position while the
+  download keeps running, as in 1.x. Its timeline shows the title's full length with the downloaded
+  part marked, as the buffered part is when streaming; seeking past that part says the video is
+  still downloading instead of waiting for it.
 - **Errors and toasts**: when the server stops answering, server pages show "Can't reach …" with
   Retry, Switch server, Open Downloads and the technical reason, retry by themselves every 15 s,
   and list downloaded titles in an "Available offline" row that still plays. A title that fails
@@ -383,7 +384,7 @@ episode cards after the server accepts the change. Failed changes restore the pr
   grow and shrink, the video's fade-in, nav morph and slide, toast fades) and every page switch appends one JSON line to
   that file: name, duration, frames, mean, p50, p95 and max frame time, the frames over 16.7 ms
   and 33.3 ms, and then the artwork that landed meanwhile: `images`, `image_frames` (frames with
-  any) and `images_max_per_frame` (`FrameStats` in `LightWeaver.Core`). Opening a detail page also
+  any) and `images_max_per_frame` (`FrameStats` in `LightWeaver.Windows`). Opening a detail page also
   writes a `detail_settle` line over the 2 s after its first frame, with `layout_changes` (how often
   the preview's rect, the rows' top, the side panel's width or the overview's or the grid's place in
   it changed; 0 when the page laid out once) and `layout_settled_ms` (when the last change came). Unset, nothing is recorded.
@@ -460,7 +461,12 @@ The app can also update itself — see Settings → Updates.
 
 ## Build from source
 
-```
+The shared Core code and string catalog live in `shared/`. Where `shared` is a submodule, clone
+with submodules (`git clone --recurse-submodules`), or run `git submodule update --init` in an
+existing clone; a source tree that already contains `shared/` needs neither.
+
+```powershell
+git submodule update --init                                          # only where shared is a submodule
 dotnet build                                                         # compile
 dotnet run --project src/LightWeaver.WinUI                           # start
 dotnet run --project src/LightWeaver.WinUI -- "D:\movie.mkv"         # play a file immediately
@@ -471,9 +477,8 @@ Debug builds run in an isolated app-data environment (`%LOCALAPPDATA%\LightWeave
 their window "LightWeaver (Debug)", so running the dev build never touches the installed build's
 login, settings or watched state. This is selected automatically via `#if DEBUG`.
 
-The version lives in one place, `Directory.Build.props`: the app, its libraries, the scripts under
-[Release build](#release-build), the update check and the client version sent to Jellyfin all read
-it.
+The app version lives in `Directory.Build.props`. The app, release scripts, update check and
+Jellyfin client identity use it. The shared libraries have their own build version.
 
 ## LightWeaver 2 (WinUI 3)
 
@@ -481,8 +486,8 @@ Version 2 moves the whole app to WinUI 3 with a new design, recorded in [DESIGN.
 is the shipping app from 2.0. After the 2.1 release, the legacy WPF project and its WPF-only
 playback harness were removed. WinUI is the only app that can be built or launched from this repository.
 
-- `src/LightWeaver.Core` owns the framework-neutral code, including the Jellyfin client, downloads,
-  settings, localization and view models. Sources formerly linked from the WPF project now live here.
+- `shared/` pins the Jellyfin client, downloads, shared settings, SyncPlay and localization.
+- `src/LightWeaver.Windows` owns the native mpv host, Windows settings extensions and updater.
 - `src/LightWeaver.WinUI` is the WinUI 3 app, built as `LightWeaver.exe` like 1.x, so taskbar pins,
   GPU profiles and the process name carry over: unpackaged and self-contained, using only the
   WinUI, Foundation, InteractiveExperiences and Runtime parts of the Windows App SDK. A Debug
@@ -492,31 +497,23 @@ playback harness were removed. WinUI is the only app that can be built or launch
 - A crash file is written for any exception that escapes the UI thread, another thread or an
   unobserved task, and queued log lines are flushed when the window closes.
 
-Tests: `dotnet run --project tests/Contracts.Tests`, `dotnet run --project tests/SearchModel.Tests`, `dotnet run --project tests/Login.Tests`,
-`dotnet run --project tests/Home.Tests`,
-`dotnet run --project tests/Library.Tests`, `dotnet run --project tests/Details.Tests`, `dotnet run --project tests/SearchPerson.Tests`, `dotnet run --project tests/Playlists.Tests`, `dotnet run --project tests/Downloads.Tests`, `dotnet run --project tests/Shortcuts.Tests`, `dotnet run --project tests/PlayerSettings.Tests`, `dotnet run --project tests/FrameTiming.Tests`, `dotnet run --project tests/Updates.Tests`, `dotnet run --project tests/SyncPlay.Tests`,
-`dotnet run --project tests/FastUi.Tests -- .`
-`dotnet run --project tests/LocalizationAudit -- .`
-and `dotnet run --project tests/LocalizationRuntime`. Unit tests and these static checks run
-before a merge. A maintainer UI suite drives the screens through UI Automation on the test VM
+Run the console tests in `tests/` from this checkout, and the shared tests in `shared/tests/`
+from the Core checkout. Windows checks its localization call sites and Core checks the catalog
+and locale files. See [verification](TECHNICAL.md#verification) for the commands. A maintainer UI suite drives the screens through UI Automation on the test VM
 before a new release is created. Its full run builds once and runs nine groups, sharing app
 sessions for Home/Library, Detail/Player, Search/Advanced Search and Settings/Layout. Individual
 scenarios report their own results and timings; their standalone entry points remain available.
 
 ## Dependency maintenance
 
-The shipped app's NuGet versions live in `src/LightWeaver.Core/LightWeaver.Core.csproj` (the
-Jellyfin client and DPAPI) and `src/LightWeaver.WinUI/LightWeaver.WinUI.csproj` (the Windows App
-SDK). Alongside `Jellyfin.Sdk`, explicit references in Core keep all six Kiota runtime packages on 2.1.2, the set
-`Jellyfin.Sdk` 2026.10.12 (the Jellyfin 12.0 API) is built on, and `Std.UriTemplate` on 2.0.12.
-Renovate can propose updates for each reference. It groups Kiota updates and keeps them below 3.0
-until a separate Jellyfin compatibility migration, and moves the four Windows App SDK packages
-(WinUI, Foundation, InteractiveExperiences, Runtime) together. Updates require review and merge,
-then a new app release. Kiota brings in two indirect packages:
-`Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.IO.RecyclableMemoryStream`.
+Core owns the Jellyfin SDK and Kiota package references. Its Renovate configuration groups
+the Kiota runtime and keeps it below 3.0. Windows owns DPAPI in `LightWeaver.Windows` and the
+Windows App SDK in `LightWeaver.WinUI`, where Renovate groups the Windows App SDK packages.
+Update the Core submodule pin after updating a shared dependency.
 
 `global.json` selects .NET SDK 10.0.300 and permits any later 10.0 feature band or patch,
-with preview SDKs disabled. Renovate tracks that SDK version and keeps proposals on .NET 10.
+with preview SDKs disabled. Renovate leaves that floor alone, because raising it would stop
+machines without the newest SDK from building.
 Self-contained releases bundle the .NET runtime, so runtime fixes reach installed users when
 the app is rebuilt and released.
 
@@ -547,14 +544,14 @@ dotnet package list --project src/LightWeaver.WinUI/LightWeaver.WinUI.csproj --i
 
 ## UI languages and translation editor
 
-UI text lives in [`localization/catalog.json`](localization/catalog.json). English is the
-source language. Language files in `localization/locales/` are embedded during the build;
+UI text lives in `shared/localization/catalog.json`. English is the
+source language. Language files in `shared/localization/locales/` are embedded during the build;
 choose an available UI language in Settings to apply it immediately. The current view, inputs
 and playback stay in place. System default
 uses the Windows UI language when a matching pack is available. Missing, outdated or invalid
 translations fall back to English.
 The German (`de`) and Arabic (`ar`) packs cover playback controls, settings, downloads, SyncPlay
-and error messages. New or changed translations awaiting review fall back to English. Select Deutsch or العربية
+and error messages. A translation whose English source has changed falls back to English until it is updated. Select Deutsch or العربية
 to use them.
 Arabic mirrors the layout: navigation, lists and dialogs read right to left, and directional
 icons such as Back, Forward and the see-all chevrons point the other way. The player's transport
@@ -566,7 +563,7 @@ Standard library names such as Movies and TV Shows follow the interface language
 Run the local editor from this checkout:
 
 ```powershell
-dotnet run --project tools/TranslationEditor
+dotnet run --project shared/tools/TranslationEditor
 ```
 
 The editor opens itself in your default browser through a session link, which it also prints
@@ -576,7 +573,7 @@ Arabic, including right-to-left layout and Arabic editing. Use the interface-lan
 independently of the translation-column filter. Add a language column, enter translations,
 then save. Each row includes its English source, key and source files. The editor checks format
 placeholders and warns when the English source has changed. A save updates only edited cells;
-filters do not remove other translations. Rebuild LightWeaver after editing a language file.
+filters do not remove other translations. Rebuild LightWeaver after editing a language file. Commit edits in Core before updating the Windows submodule pin.
 
 Filters are shareable through the URL. `q` searches text and keys, `source` filters source files,
 `status` filters translation status, and `lang` chooses the language for that status. `keys`
@@ -641,10 +638,16 @@ resource index, which carries the compiled XAML), the .NET and Windows App SDK r
 `release.ps1` requires the [GitHub CLI](https://cli.github.com/) authenticated against the
 repository.
 
+In a git checkout, `publish.ps1` packages only a clean checkout, and `installer.ps1` records the
+commit and SHA-256 of the setup exe it builds in `dist\LightWeaver-<version>-setup.exe.source.txt`.
+`release.ps1` publishes only an installer whose record matches the clean `HEAD`, also with
+`-SkipBuild`. `publish.ps1` runs `dotnet publish` from its own folder, so the repository's
+`global.json` selects the SDK whichever folder it is called from.
+
 Both build scripts Authenticode-sign what they produce **when signing is configured**, and print one
 line and carry on when it is not — so a release is buildable on a machine with no certificate.
 `publish.ps1` signs our own binaries (`LightWeaver.exe`, `LightWeaver.dll`, `LightWeaver.Core.dll`
-and `LightWeaver.Localization.dll`) before zipping, so the portable zip and the installed copy
+`LightWeaver.Localization.dll` and `LightWeaver.Windows.dll`) before zipping, so the portable zip and the installed copy
 carry the same signature, and the updater can compare an installer's signer with the running
 exe's; `installer.ps1` signs the setup exe, which is the
 signature SmartScreen inspects at download. Everything is timestamped, so signatures outlive the

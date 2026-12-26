@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LightWeaver</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LightWeaver.Localization\LightWeaver.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LightWeaver" />
+    <InternalsVisibleTo Include="LightWeaver.Windows" />
+    <InternalsVisibleTo Include="LightWeaver.Bridge" />
+    <InternalsVisibleTo Include="lightweaver_bridge" />
+    <InternalsVisibleTo Include="Downloads.Tests" />
+    <InternalsVisibleTo Include="Contracts.Tests" />
+    <InternalsVisibleTo Include="Login.Tests" />
+    <InternalsVisibleTo Include="PlayerSettings.Tests" />
+    <InternalsVisibleTo Include="SearchModel.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Sdk" Version="2026.10.12" />
+    <PackageReference Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Http.HttpClientLibrary" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Form" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Json" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Multipart" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Text" Version="2.2.0" />
+    <PackageReference Include="Std.UriTemplate" Version="2.0.13" />
+  </ItemGroup>
+
+</Project>

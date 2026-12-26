@@ -1,8 +1,8 @@
 <Project>
 
-  <!-- The one LightWeaver version: the app, its libraries, the installer and the update check read it. -->
+  <!-- Windows app version used by the installer, updater and Jellyfin client identity. -->
   <PropertyGroup>
-    <Version>2.4.0</Version>
+    <Version>2.4.1</Version>
   </PropertyGroup>
 
 </Project>

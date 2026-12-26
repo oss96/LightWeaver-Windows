@@ -80,12 +80,12 @@ Check(!MpvPlayer.VideoPlayedSince(10, 10.2, paused: false, seeksAtArm: 4, seeksN
 Check(!MpvPlayer.VideoPlayedSince(double.NaN, 13, paused: false, seeksAtArm: 4, seeksNow: 4), "no position at arm: no judgement");
 
 // --- Normalization stays out of a group's item ---------------------------------------------------
-var normalize = new AppSettings { VolumeNormalization = true };
+var normalize = new WindowsAppSettings { VolumeNormalization = true };
 Check(MpvPlayer.NormalizesAudio(normalize, groupPlayback: false), "normalization on alone: dynaudnorm");
 Check(!MpvPlayer.NormalizesAudio(normalize, groupPlayback: true), "normalization on in a group: no dynaudnorm, so no 16 s hold");
-Check(!MpvPlayer.NormalizesAudio(new AppSettings { VolumeNormalization = true, AudioPassthrough = true }, groupPlayback: false),
+Check(!MpvPlayer.NormalizesAudio(new WindowsAppSettings { VolumeNormalization = true, AudioPassthrough = true }, groupPlayback: false),
     "passthrough still wins over normalization");
-Check(!MpvPlayer.NormalizesAudio(new AppSettings(), groupPlayback: false), "normalization off: no dynaudnorm");
+Check(!MpvPlayer.NormalizesAudio(new WindowsAppSettings(), groupPlayback: false), "normalization off: no dynaudnorm");
 
 Console.WriteLine($"{checks} checks passed");
 return 0;

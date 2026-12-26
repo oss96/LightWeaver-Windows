@@ -5,17 +5,12 @@
   ],
   "packageRules": [
     {
-      "matchPackageNames": ["Microsoft.Kiota.*"],
-      "groupName": "Kiota 2.x runtime",
-      "allowedVersions": "<3.0.0"
-    },
-    {
       "matchPackageNames": ["Microsoft.WindowsAppSDK.*"],
       "groupName": "Windows App SDK"
     },
     {
       "matchDepTypes": ["dotnet-sdk"],
-      "allowedVersions": "<11.0.0"
+      "enabled": false
     }
   ]
 }

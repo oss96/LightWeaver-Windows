@@ -288,11 +288,11 @@ public sealed partial class MainWindow
             if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             password = box.Password;
         }
-        using var scratch = JellyfinService.ForSignIn();
+        using var scratch = JellyfinService.ForSignIn(WindowsPlatform.ClientVersion);
         var result = await scratch.LoginAsync(server.Url, user.Name, password);
         if (!result.Success)
         {
-            ToastHost.Show(ToastKind.Error, result.Error ?? L.Text("Profile.SignInFailed"));
+            ToastHost.Show(ToastKind.Error, LoginMessages.For(result.Failure) ?? L.Text("Profile.SignInFailed"));
             return;
         }
         if (!await Model.SwitchProfileAsync(result.Credentials!)) ToastHost.Show(ToastKind.Error, L.Format("Errors.CantReach", server.Name));

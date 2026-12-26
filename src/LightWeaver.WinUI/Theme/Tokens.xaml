@@ -70,6 +70,7 @@
     <SolidColorBrush x:Key="LwFieldBorderBrush" Color="#12FFFFFF" />
     <SolidColorBrush x:Key="LwFieldBottomBrush" Color="#8BFFFFFF" />
     <SolidColorBrush x:Key="LwTrackBrush" Color="#8BFFFFFF" />
+    <SolidColorBrush x:Key="LwProgressTrackBrush" Color="#1FFFFFFF" />
     <SolidColorBrush x:Key="LwSegmentBrush" Color="#0FFFFFFF" />
     <SolidColorBrush x:Key="LwSegmentSelectedBrush" Color="#15FFFFFF" />
     <SolidColorBrush x:Key="LwKnobBrush" Color="#454545" />

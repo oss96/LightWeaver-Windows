@@ -16,7 +16,7 @@ namespace LightWeaver.WinUI.Shell;
 public sealed partial class MainWindow
 {
     private DownloadManager? _downloads;
-    private AppSettings _downloadSettings = new();
+    private WindowsAppSettings _downloadSettings = new();
 
     public DownloadManager Downloads => _downloads!;
 

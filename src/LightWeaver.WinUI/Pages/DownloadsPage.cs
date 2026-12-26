@@ -65,7 +65,7 @@ public sealed partial class DownloadsPage : Grid, INavPage
         AutomationProperties.SetAutomationId(title, "DownloadsTitle");
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
 
-        var meterBar = new Grid { Height = 6, CornerRadius = new CornerRadius(3), Background = Ui.Resource<Brush>("LwTrackBrush") };
+        var meterBar = new Grid { Height = 6, CornerRadius = new CornerRadius(3), Background = Ui.Resource<Brush>("LwProgressTrackBrush") };
         meterBar.ColumnDefinitions.Add(_downloadsShare);
         meterBar.ColumnDefinitions.Add(_otherShare);
         meterBar.ColumnDefinitions.Add(_freeShare);
@@ -111,6 +111,7 @@ public sealed partial class DownloadsPage : Grid, INavPage
         _columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
         _columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _columns.Children.Add(_left);
+        SetColumn(_right, 1);
         _columns.Children.Add(_right);
         var scroller = new ScrollViewer { Content = _columns, HorizontalScrollMode = ScrollMode.Disabled };
         AutomationProperties.SetAutomationId(scroller, "DownloadsScroller");
@@ -190,9 +191,10 @@ public sealed partial class DownloadsPage : Grid, INavPage
         _right.Children.Clear();
         _columns.ColumnDefinitions[1].Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         _columns.ColumnSpacing = narrow ? 0 : 24;
+        var split = !narrow && sections.Any(s => s.Section != DownloadSection.Downloaded);
         foreach (var (section, items) in sections)
         {
-            var target = section == DownloadSection.Downloaded && !narrow ? _right : _left;
+            var target = section == DownloadSection.Downloaded && split ? _right : _left;
             target.Children.Add(Section(section, items));
         }
         _empty.Visibility = sections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -503,7 +505,7 @@ public sealed partial class DownloadsPage : Grid, INavPage
                 titleLine.Children.Add(new TextBlock { Text = subtitle, FontSize = 12, Foreground = Ui.Resource<Brush>("LwText3Brush"), VerticalAlignment = VerticalAlignment.Bottom });
             _track.ColumnDefinitions.Add(_done);
             _track.ColumnDefinitions.Add(_rest);
-            _track.Background = Ui.Resource<Brush>("LwTrackBrush");
+            _track.Background = Ui.Resource<Brush>("LwProgressTrackBrush");
             _track.Children.Add(_fill);
             var text = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(titleLine);
@@ -533,7 +535,7 @@ public sealed partial class DownloadsPage : Grid, INavPage
             _languages.Text = DownloadLanguages.FormatSummary(item);
             AutomationProperties.SetAutomationId(_languages, "DownloadRowLanguages");
             _track.Visibility = section == DownloadSection.Downloading ? Visibility.Visible : Visibility.Collapsed;
-            var progress = Math.Clamp(item.Progress, 0, 1);
+            var progress = DownloadsModel.DownloadedFraction(item) ?? 0;
             _done.Width = new GridLength(progress, GridUnitType.Star);
             _rest.Width = new GridLength(1 - progress, GridUnitType.Star);
             _fill.Background = item.Status == DownloadStatus.Downloading && !offline

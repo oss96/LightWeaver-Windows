@@ -1,0 +1,12 @@
+<Solution>
+  <Project Path="tests/CatalogAudit/CatalogAudit.csproj" />
+  <Project Path="tests/Contracts.Tests/Contracts.Tests.csproj" />
+  <Project Path="tests/Downloads.Tests/Downloads.Tests.csproj" />
+  <Project Path="tests/Library.Tests/Library.Tests.csproj" />
+  <Project Path="tests/LocalizationRuntime/LocalizationRuntime.csproj" />
+  <Project Path="tests/SearchModel.Tests/SearchModel.Tests.csproj" />
+  <Project Path="tests/TranslationEditor.Tests/TranslationEditor.Tests.csproj" />
+  <Project Path="src/LightWeaver.Core/LightWeaver.Core.csproj" />
+  <Project Path="src/LightWeaver.Localization/LightWeaver.Localization.csproj" />
+  <Project Path="tools/TranslationEditor/TranslationEditor.csproj" />
+</Solution>

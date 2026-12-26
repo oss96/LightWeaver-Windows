@@ -1,11 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/LightWeaver.Core/LightWeaver.Core.csproj" />
+    <Project Path="src/LightWeaver.Windows/LightWeaver.Windows.csproj" />
     <Project Path="src/LightWeaver.WinUI/LightWeaver.WinUI.csproj" />
-    <Project Path="src/LightWeaver.Localization/LightWeaver.Localization.csproj" />
+    <Project Path="shared/src/LightWeaver.Core/LightWeaver.Core.csproj" />
+    <Project Path="shared/src/LightWeaver.Localization/LightWeaver.Localization.csproj" />
   </Folder>
   <Folder Name="/tools/">
-    <Project Path="tools/TranslationEditor/TranslationEditor.csproj" />
+    <Project Path="shared/tools/TranslationEditor/TranslationEditor.csproj" />
   </Folder>
 </Solution>
 

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../localization/catalog.json" LogicalName="LightWeaver.Localization.catalog.json" />
+    <EmbeddedResource Include="../../localization/locales/*.json" LogicalName="LightWeaver.Localization.locales.%(Filename).json" />
+    <InternalsVisibleTo Include="LightWeaver.Core" />
+    <InternalsVisibleTo Include="LightWeaver.Windows" />
+    <InternalsVisibleTo Include="LightWeaver" />
+  </ItemGroup>
+</Project>

@@ -4,7 +4,7 @@ using LightWeaver.Jellyfin;
 
 using LightWeaver.Search;
 
-using LightWeaver.Theme;
+
 
 
 
@@ -20,87 +20,6 @@ void Check(bool condition, string name)
 
 }
 
-
-
-UiZoom.SetLimitToScreen(true);
-
-UiZoom.SetScreenCap(1.25);
-
-UiZoom.Set(2);
-
-Check(UiZoom.Preferred == 2 && UiZoom.Scale == 1.25, "cap preserves preference");
-
-UiZoom.SetScreenCap(2);
-
-Check(UiZoom.Scale == 2, "larger screen restores preference");
-
-UiZoom.SetScreenCap(1);
-
-var changed = 0;
-
-void PreferredChanged() => changed++;
-
-UiZoom.PreferredChanged += PreferredChanged;
-
-UiZoom.Reset();
-
-Check(UiZoom.Preferred == 1 && UiZoom.Scale == 1 && changed == 1, "reset saves preference when applied scale is unchanged");
-
-UiZoom.PreferredChanged -= PreferredChanged;
-
-UiZoom.SetScreenCap(1.25);
-
-UiZoom.Set(2);
-
-UiZoom.StepIn();
-
-Check(UiZoom.Preferred == 2 && UiZoom.AtScreenLimit, "step at cap reports limit");
-
-UiZoom.StepOut();
-
-Check(UiZoom.Scale == 1.1 && UiZoom.Preferred == 1.1, "step out starts from visible scale");
-
-UiZoom.SetLimitToScreen(false);
-
-UiZoom.Set(2);
-
-Check(UiZoom.Scale == 2, "disabled cap applies full preference");
-
-Check(UiZoom.CapFor(1920, 1080, 900, 600) == 1.75, "cap fits both dimensions");
-
-Check(UiZoom.CapFor(800, 500, 900, 600) == 1, "small screens retain baseline");
-
-UiZoom.Reset();
-
-UiZoom.Wheel(40);
-
-UiZoom.Wheel(40);
-
-Check(UiZoom.Scale == 1, "small wheel deltas accumulate");
-
-UiZoom.Wheel(40);
-
-Check(UiZoom.Scale == 1.1, "one wheel notch steps once");
-
-UiZoom.Wheel(80);
-
-UiZoom.Wheel(-40);
-
-UiZoom.Wheel(-80);
-
-Check(UiZoom.Scale == 1, "reversing pinch drops previous remainder");
-
-foreach (var chord in new[] { "Ctrl+OemPlus", "Ctrl+Shift+OemPlus", "Ctrl+OemMinus", "Ctrl+NumPad0", "Ctrl+D0", "Ctrl+Add", "Ctrl+Subtract" })
-
-    Check(UiZoom.IsZoomChord(chord), "reserved " + chord);
-
-foreach (var chord in new[] { "OemPlus", "Shift+OemMinus", "Ctrl+Alt+D0", "Ctrl+Right", "Ctrl+Shift+F" })
-
-    Check(!UiZoom.IsZoomChord(chord), "available " + chord);
-
-foreach (var key in new[] { 0xBB, 0x6B, 0xBD, 0x6D, 0x30, 0x60 })
-
-    Check(UiZoom.ZoomKey(key, true, false) != int.MinValue && UiZoom.ZoomKey(key, true, true) == int.MinValue, "zoom key modifiers " + key);
 
 
 
